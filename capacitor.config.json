@@ -1,0 +1,8 @@
+{
+  "appId": "app.wardi.daily",
+  "appName": "Wardi",
+  "webDir": "www",
+  "backgroundColor": "#0b4a56",
+  "ios": { "contentInset": "never" },
+  "plugins": { "LocalNotifications": { "presentationOptions": [] } }
+}
