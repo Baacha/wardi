@@ -3,6 +3,9 @@ import json, glob, os, re, sys, statistics as st
 from build import ALL
 d = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '/home/user/wardi-app-src/data/'
 src = json.load(open('/tmp/claude-0/s/719146163574/scratchpad/asr/src.json')); T = {}
+# Al-Fatiha, set by hand from the transcripts: both sheikhs go through it more than once
+HAND = {'dirir': {'1:1': [0, 3808.5, 4694], '1:2': [0, 2465.5, 2555.8], '1:3': [0, 2555.8, 2684.8], '1:4': [0, 2684.8, 2949.6], '1:5': [0, 2949.6, 3237.7], '1:6': [0, 3237.7, 3313.1], '1:7': [0, 3313.1, 3807.9]},
+        'faruq': {'1:1': [0, 3545.8, 3585.2], '1:2': [0, 3585.2, 3629.9], '1:3': [0, 3629.9, 3650.4], '1:4': [0, 3650.4, 3675.2], '1:5': [0, 3675.2, 3690.3], '1:6': [0, 3690.3, 3698.9], '1:7': [0, 3698.9, 3745.5]}}
 def put(o, n): json.dump(o, open(os.path.join(out, n), 'w'), ensure_ascii=False, separators=(',', ':'))
 for s in src:
     V = {}; own = grp = 0; D = []; B = []
@@ -10,8 +13,10 @@ for s in src:
         i = int(re.search(r'-(\d+)\.json', f)[1]); x = json.load(open(f)); keys = ALL[x['lo']:x['hi']]; S = x['s']
         if not S: continue
         o = [k for k in keys if k in S]
-        for a, b in zip(o, o[1:]): # only recited, then explained with the next verse
-            if a in S and b in S and S[b][0] - S[a][0] < 8 and a.split(':')[0] == b.split(':')[0]: del S[b]
+        a = None
+        for b in o: # only recited, then explained with the next verse
+            if a and S[b][0] - S[a][0] < 8 and a.split(':')[0] == b.split(':')[0]: del S[b]
+            else: a = b
         found = [k for k in keys if k in S]; end = {k: (S[found[j + 1]][0] if j + 1 < len(found) else x['dur']) for j, k in enumerate(found)}
         G = {k: [k] for k in found}; cur = None; wait = []
         for k in keys:
@@ -24,6 +29,7 @@ for s in src:
             n = [int(q.split(':')[1]) for q in g]; a = S[k][0]; b = end[k]; r = [i, round(a, 1), round(b, 1)] + ([min(n), max(n)] if len(g) > 1 else [])
             for q in g: V[q] = r
             own += len(g) == 1; grp += len(g) if len(g) > 1 else 0; D.append(b - a); B.append(len(g))
+    V.update({k: v for k, v in HAND.get(s, {}).items() if k in V})
     A = []
     for k in ALL:
         c, n = map(int, k.split(':'))
