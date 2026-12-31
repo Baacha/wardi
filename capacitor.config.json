@@ -2,7 +2,7 @@
   "appId": "app.wardi.daily",
   "appName": "Wardi",
   "webDir": "www",
-  "backgroundColor": "#012c12",
+  "backgroundColor": "#fefeff",
   "ios": { "contentInset": "never" },
   "plugins": { "LocalNotifications": { "presentationOptions": [] } }
 }

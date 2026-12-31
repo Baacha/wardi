@@ -9,19 +9,21 @@ import { hij, next, gap, fastStart, MONTHS } from './hijri.js';
 import { current } from './azkar.js';
 const DAILY = ['z21', 'z33', 'z30', 'z26', 'z31', 'z32', 'z28', 'z29', 'z19', 'z20'];
 const PIC = {
-  khatmah: '<path d="M14 46 42 26M42 46 14 26" stroke="#8a5a2b" stroke-width="4"/><path d="M28 14C22 9 14 8 6 8v20c8 0 16 1 22 6 6-5 14-6 22-6V8c-8 0-16 1-22 6z" fill="#fffdf4" stroke="#1c7a48" stroke-width="2.500"/><path d="M28 14v20M12 15c4 0 7 .5 10 2M12 21c4 0 7 .5 10 2M44 15c-4 0-7 .5-10 2M44 21c-4 0-7 .5-10 2" stroke="#1c7a48" stroke-width="1.800"/><circle cx="58" cy="36" r="10" fill="#d8ab45"/><path d="m53.500 36 3.500 3.500 6-6.500" stroke="#fff" stroke-width="2.800"/>',
-  prayer: '<circle cx="21" cy="26" r="18" fill="#fffdf4" stroke="#d8ab45" stroke-width="4"/><path d="M21 15v11l7 5" stroke="#1c3527" stroke-width="3"/><path d="M42 16h28v30H42z" fill="#1b1b1b" stroke="#d8ab45" stroke-width="1.500"/><path d="M42 22h28v5H42z" fill="#d8ab45"/><path d="M57 33h7v13h-7z" fill="#d8ab45"/>',
-  tasbih: '<g fill="#1c7a48"><circle cx="36" cy="6" r="4.500"/><circle cx="47" cy="9" r="4.500"/><circle cx="54" cy="18" r="4.500"/><circle cx="54" cy="29" r="4.500"/><circle cx="18" cy="18" r="4.500"/><circle cx="25" cy="9" r="4.500"/><circle cx="18" cy="29" r="4.500"/></g><g fill="#d8ab45"><circle cx="47" cy="37" r="4.500"/><circle cx="25" cy="37" r="4.500"/><circle cx="36" cy="40" r="5"/></g><path d="M36 45v7M32 45l-3 7M40 45l3 7" stroke="#d8ab45" stroke-width="2.500"/>',
-  azkar: '<circle cx="24" cy="24" r="10" fill="#d8ab45"/><path d="M24 6v4M24 38v4M6 24h4M38 24h2M11 11l3 3M11 37l3-3M37 11l-3 3" stroke="#d8ab45" stroke-width="3"/><path d="M62 38A17 17 0 0 1 48 11a17 17 0 1 0 19 23 17 17 0 0 1-5 4z" fill="#1c7a48"/>'
+  khatmah: '<path d="M14 46 42 26M42 46 14 26" stroke="#8a5a2b" stroke-width="4"/><path d="M28 14C22 9 14 8 6 8v20c8 0 16 1 22 6 6-5 14-6 22-6V8c-8 0-16 1-22 6z" fill="#fffdf4" stroke="currentColor" stroke-width="2.500"/><path d="M28 14v20M12 15c4 0 7 .5 10 2M12 21c4 0 7 .5 10 2M44 15c-4 0-7 .5-10 2M44 21c-4 0-7 .5-10 2" stroke="currentColor" stroke-width="1.800"/><circle cx="58" cy="36" r="10" fill="#eaa52f"/><path d="m53.500 36 3.500 3.500 6-6.500" stroke="#fff" stroke-width="2.800"/>',
+  prayer: '<circle cx="21" cy="26" r="18" fill="#fffdf4" stroke="#eaa52f" stroke-width="4"/><path d="M21 15v11l7 5" stroke="#1c3527" stroke-width="3"/><path d="M42 16h28v30H42z" fill="#1b1b1b" stroke="#eaa52f" stroke-width="1.500"/><path d="M42 22h28v5H42z" fill="#eaa52f"/><path d="M57 33h7v13h-7z" fill="#eaa52f"/>',
+  tasbih: '<g fill="currentColor"><circle cx="36" cy="6" r="4.500"/><circle cx="47" cy="9" r="4.500"/><circle cx="54" cy="18" r="4.500"/><circle cx="54" cy="29" r="4.500"/><circle cx="18" cy="18" r="4.500"/><circle cx="25" cy="9" r="4.500"/><circle cx="18" cy="29" r="4.500"/></g><g fill="#eaa52f"><circle cx="47" cy="37" r="4.500"/><circle cx="25" cy="37" r="4.500"/><circle cx="36" cy="40" r="5"/></g><path d="M36 45v7M32 45l-3 7M40 45l3 7" stroke="#eaa52f" stroke-width="2.500"/>',
+  azkar: '<circle cx="24" cy="24" r="10" fill="#eaa52f"/><path d="M24 6v4M24 38v4M6 24h4M38 24h2M11 11l3 3M11 37l3-3M37 11l-3 3" stroke="#eaa52f" stroke-width="3"/><path d="M62 38A17 17 0 0 1 48 11a17 17 0 1 0 19 23 17 17 0 0 1-5 4z" fill="currentColor"/>'
 };
-PIC.calendar = '<rect x="10" y="8" width="44" height="40" rx="5" fill="#fffdf4" stroke="#1c7a48" stroke-width="3"/><path d="M10 13a5 5 0 0 1 5-5h34a5 5 0 0 1 5 5v7H10z" fill="#1c7a48"/><path d="M22 4v8M42 4v8" stroke="#d8ab45" stroke-width="3.500"/><path d="M38 41a9 9 0 1 1 0-15 7.500 7.500 0 1 0 0 15z" fill="#d8ab45"/>';
-PIC.book = '<path d="M14 6h40v42H18a4 4 0 0 1-4-4z" fill="#1c7a48"/><path d="M14 44a4 4 0 0 1 4-4h36v8H18a4 4 0 0 1-4-4z" fill="#fffdf4"/><path d="m34 13 3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#d8ab45"/>';
-PIC.notes = '<path d="M14 5h38v44H14z" fill="#fffdf4" stroke="#1c7a48" stroke-width="3"/><path d="M22 16h22M22 25h22M22 34h12" stroke="#1c7a48" stroke-width="2.800"/><path d="m40 42 16-18 5 4-16 18-6 2z" fill="#d8ab45"/>';
-PIC.stats = '<path d="M12 48h46" stroke="#1c7a48" stroke-width="3"/><path d="M16 30h9v16h-9zM45 8h9v38h-9z" fill="#1c7a48"/><path d="M30 19h10v27H30z" fill="#d8ab45"/>';
-PIC.score = '<rect x="12" y="7" width="38" height="44" rx="5" fill="#fffdf4" stroke="#1c7a48" stroke-width="3"/><rect x="22" y="2" width="18" height="9" rx="3" fill="#d8ab45"/><path d="m19 21 3 3 5-6M19 33l3 3 5-6M33 22h10M33 34h10M20 44h23" stroke="#1c7a48" stroke-width="2.800"/>';
-PIC.qibla = '<circle cx="30" cy="27" r="22" fill="#fffdf4" stroke="#1c7a48" stroke-width="3"/><path d="m30 10 7 21-7-4-7 4z" fill="#d8ab45"/><path d="M30 5v3M30 46v3M8 27h3M49 27h3" stroke="#1c7a48" stroke-width="2.500"/>';
-PIC.dhikr = '<path d="M8 14h34M8 27h34M8 40h22" stroke="#1c7a48" stroke-width="4"/><circle cx="56" cy="14" r="5" fill="#d8ab45"/><circle cx="56" cy="27" r="5" fill="#d8ab45"/><circle cx="56" cy="40" r="5" fill="#d8ab45"/>';
-PIC.sleep = '<path d="M44 34A17 17 0 0 1 26 8a18 18 0 1 0 20 25z" fill="#1c7a48"/><path d="m52 8 2 5 5 2-5 2-2 5-2-5-5-2 5-2zM62 26l1.500 3.500L67 31l-3.500 1.500L62 36l-1.500-3.500L57 31l3.500-1.500z" fill="#d8ab45"/>';
+PIC.calendar = '<rect x="10" y="8" width="44" height="40" rx="5" fill="#fffdf4" stroke="currentColor" stroke-width="3"/><path d="M10 13a5 5 0 0 1 5-5h34a5 5 0 0 1 5 5v7H10z" fill="currentColor"/><path d="M22 4v8M42 4v8" stroke="#eaa52f" stroke-width="3.500"/><path d="M38 41a9 9 0 1 1 0-15 7.500 7.500 0 1 0 0 15z" fill="#eaa52f"/>';
+PIC.book = '<path d="M14 6h40v42H18a4 4 0 0 1-4-4z" fill="currentColor"/><path d="M14 44a4 4 0 0 1 4-4h36v8H18a4 4 0 0 1-4-4z" fill="#fffdf4"/><path d="m34 13 3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#eaa52f"/>';
+PIC.notes = '<path d="M14 5h38v44H14z" fill="#fffdf4" stroke="currentColor" stroke-width="3"/><path d="M22 16h22M22 25h22M22 34h12" stroke="currentColor" stroke-width="2.800"/><path d="m40 42 16-18 5 4-16 18-6 2z" fill="#eaa52f"/>';
+PIC.stats = '<path d="M12 48h46" stroke="currentColor" stroke-width="3"/><path d="M16 30h9v16h-9zM45 8h9v38h-9z" fill="currentColor"/><path d="M30 19h10v27H30z" fill="#eaa52f"/>';
+PIC.score = '<rect x="12" y="7" width="38" height="44" rx="5" fill="#fffdf4" stroke="currentColor" stroke-width="3"/><rect x="22" y="2" width="18" height="9" rx="3" fill="#eaa52f"/><path d="m19 21 3 3 5-6M19 33l3 3 5-6M33 22h10M33 34h10M20 44h23" stroke="currentColor" stroke-width="2.800"/>';
+PIC.qibla = '<circle cx="30" cy="27" r="22" fill="#fffdf4" stroke="currentColor" stroke-width="3"/><path d="m30 10 7 21-7-4-7 4z" fill="#eaa52f"/><path d="M30 5v3M30 46v3M8 27h3M49 27h3" stroke="currentColor" stroke-width="2.500"/>';
+PIC.dhikr = '<path d="M8 14h34M8 27h34M8 40h22" stroke="currentColor" stroke-width="4"/><circle cx="56" cy="14" r="5" fill="#eaa52f"/><circle cx="56" cy="27" r="5" fill="#eaa52f"/><circle cx="56" cy="40" r="5" fill="#eaa52f"/>';
+PIC.sleep = '<path d="M44 34A17 17 0 0 1 26 8a18 18 0 1 0 20 25z" fill="currentColor"/><path d="m52 8 2 5 5 2-5 2-2 5-2-5-5-2 5-2zM62 26l1.500 3.500L67 31l-3.500 1.500L62 36l-1.500-3.500L57 31l3.500-1.500z" fill="#eaa52f"/>';
+PIC.mosque = '<path fill="currentColor" d="M37 2a5 5 0 1 0 4 8 4 4 0 1 1-4-8zM36 13h2v4c9 4 15 10 15 18H21c0-8 6-14 15-18zM8 32c0-3 2-5 4-7 2 2 4 4 4 7v3h42v-3c0-3 2-5 4-7 2 2 4 4 4 7v20H44V44a7 7 0 0 0-14 0v8H8z"/>';
+PIC.moon = '<path d="M46 40A19 19 0 0 1 28 8a21 21 0 1 0 24 27 19 19 0 0 1-6 5z" fill="currentColor"/>';
 // Greetings, countdown and fasting reminders, each only on the days it is due.
 export function due(now) {
   const d = today(), t = timesFor(d), late = now >= t.maghrib, h = hij(d), n = late ? hij(addDay(d, 1)) : h, L = [], at = x => clock(x, S.place.tz); // the Islamic day begins at Maghrib
@@ -39,7 +41,7 @@ export function due(now) {
   const f = fastStart(h), list = `${f === 14 ? '14 and 15' : '13, 14 and 15'} ${MONTHS[h.m - 1]}`;
   if (f && h.d === f - 1) L.push(['fast', '', 'Ayyam al-Bid begins tomorrow', `Recommended fasts on ${list}.`]);
   else if (f && h.d >= f && h.d <= 15 && !(late && h.d === 15)) L.push(['fast', '', late ? 'Ayyam al-Bid continues tomorrow' : 'Today is one of Ayyam al-Bid', late ? `The next fast is ${h.d + 1} ${MONTHS[h.m - 1]}.` : `A recommended fast. Iftar at Maghrib, ${at(t.maghrib)}.`]);
-  if (h.m !== 9 && n.m !== 9 && !eid) { const r = next(9, 1, d); if (r) L.push(['count', gap(d, r), gap(d, r) === 1 ? 'day to Ramadan' : 'days to Ramadan', `Expected ${new Date(r + 'T12:00Z').toLocaleDateString(loc(), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`]); }
+  if (h.m !== 9 && n.m !== 9 && !eid) { const r = next(9, 1, d); if (r) L.push(['count', gap(d, r), gap(d, r) === 1 ? 'day to Ramadan' : 'days to Ramadan', `Expected ${new Date(r + 'T12:00Z').toLocaleDateString(loc(), { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}`]); }
   return L;
 }
 export const greeting = now => { const t = timesFor(today()); return now >= t.fajr && now < t.dhuhr ? 'Good morning' : now >= t.dhuhr && now < t.maghrib ? 'Good afternoon' : 'Good evening'; };
@@ -48,12 +50,13 @@ export async function render() {
   const v = $('#v-home'), now = new Date(), tz = S.place.tz, c = cue(now), d = today(), k = S.khatmah, az = current(), sc = scoreOf(scoreDay());
   const part = o => now.toLocaleDateString(loc(), { timeZone: tz, ...o });
   const tile = (h, p, l, x = '') => `<a href="#${h}">${pic(p)}<b>${l}</b>${x}</a>`;
-  v.innerHTML = `<div class="hh"><div class="wrap"><button class="icon" data-menu aria-label="Menu">${icon('menu')}</button>
-      <div><p class="wd">${greeting(now)}</p><h1>${hijri(now)}</h1><p class="gd">${part({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p></div>
-      <button class="icon lg" id="h-lang" aria-label="Language">${flag(S.lang)}</button></div></div>
+  const D = due(now), cd = D.find(x => x[0] === 'count');
+  v.innerHTML = `<div class="top1"><div class="art" role="img" aria-label="Wardi"></div><button class="icon" data-menu aria-label="Menu">${icon('menu')}</button><button class="icon lg" id="h-lang" aria-label="Language">${flag(S.lang)}</button></div>
   <div class="wrap home">
-    <div class="nx"><a href="#prayer"><p id="h-l">${c.label}</p><b><span id="h-n">${c.en}</span> <time class="num" id="h-t">${clock(c.at, tz)}</time></b></a><div class="r"><small class="num" id="h-c">${c.left}</small><button class="loc" id="h-place" aria-label="Change location, now ${esc(S.place.name)}">${icon('pin')}<span>${esc(S.place.name)}</span></button></div></div>
-    <div class="dues">${due(now).map(([c, a, b, p, to = 'calendar', ic = 'moon']) => `<a class="due ${c}" href="#${to}">${c === 'fast' ? icon(ic) : `<span class="${c === 'count' ? 'num' : 'ar'}"${c === 'fest' || c === 'dua' ? ' lang="ar" dir="rtl"' : ''}>${a}</span>`}<div><b>${b}</b><small>${p}</small></div></a>`).join('')}</div>
+    <div class="wh1"><span>${greeting(now)}</span><b>${hijri(now)}</b><span>${part({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+    <div class="nx"><div class="nh">${pic('mosque')}<div><a href="#prayer"><p><span id="h-l"${c.label === 'Next prayer' ? ' hidden' : ''}>${c.label}</span> <span id="h-n">${c.en}</span> <small class="num" id="h-c">${c.left}</small></p><b><time class="num" id="h-t">${clock(c.at, tz)}</time></b></a><button class="loc" id="h-place" aria-label="Change location, now ${esc(S.place.name)}">${icon('pin')}<span>${esc(S.place.name)}</span></button></div></div><i></i>
+      <a class="nh cd" href="#calendar">${pic('moon')}<div>${cd ? `<div class="cdl"><b class="num big">${cd[1]}</b><b>${cd[2]}</b></div><small>${cd[3]}</small>` : `<b>${hijri(now)}</b><small>Islamic calendar</small>`}</div></a></div>
+    <div class="dues">${D.filter(x => x !== cd).map(([c, a, b, p, to = 'calendar', ic = 'moon']) => `<a class="due ${c}" href="#${to}">${c === 'fast' ? icon(ic) : `<span class="${c === 'count' ? 'num' : 'ar'}"${c === 'fest' || c === 'dua' ? ' lang="ar" dir="rtl"' : ''}>${a}</span>`}<div><b>${b}</b><small>${p}</small></div></a>`).join('')}</div>
     <button class="dh" id="h-d" aria-expanded="false"><span class="dt">Dhikr of the day</span><span class="ar">…</span></button>
     <div class="ex4">${tile('quran', 'khatmah', 'Quran')}${tile('score', 'score', 'Scorecard', `<i class="num">${sc.pct}%</i>`)}${tile('azkar/' + az, 'azkar', az === 'm' ? 'Morning azkar' : 'Evening azkar')}${tile('azkar/ds', 'dhikr', 'Daily dhikr')}
       ${tile('tasbih', 'tasbih', 'Tasbih')}${tile('qibla', 'qibla', 'Qibla')}${tile('prayer', 'prayer', 'Prayer times')}${tile('azkar/s', 'sleep', 'Sleep azkar')}
@@ -68,7 +71,7 @@ export async function render() {
 let was = '', n = 14;
 export function live() { // once a second while the page is open
   if (!$('#h-c')) return; const c = cue(new Date());
-  $('#h-c').textContent = c.left; $('#h-n').textContent = c.en; $('#h-l').textContent = c.label;
+  $('#h-c').textContent = c.left; $('#h-n').textContent = c.en; $('#h-l').textContent = c.label; $('#h-l').hidden = c.label === 'Next prayer';
   if (++n % 15) return; // a new prayer, greeting or reminder redraws the page
   const now = new Date(), key = c.k + +c.at + today() + greeting(now) + JSON.stringify(due(now)); if (was && key !== was) render(); was = key;
 }

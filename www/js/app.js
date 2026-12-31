@@ -18,7 +18,7 @@ $('main').innerHTML = Object.keys(V).map(k => `<section id="v-${k}" class="view"
 $('#tabs').innerHTML = TABS.map(k => `<a href="#${k}" data-k="${k}">${icon(k)}<span>${L[k]}</span></a>`).join('');
 $('#tb').innerHTML = `<button class="icon" data-menu aria-label="Menu">${icon('menu')}</button><h1></h1>`;
 const M = [['home', 'home', 'Home'], ['quran', 'recent', 'Recent page'], ['index', 'mark', 'Index and bookmarks'], ['notes', 'note', 'My notes'], ['score', 'score', 'The Mu’min Scorecard'], ['azkar', 'azkar', 'Azkar'], ['calendar', 'cal', 'Islamic calendar'], ['stats', 'stats', 'Statistics'], 0, ['learn', 'learn', 'Learn how to use'], ['settings', 'settings', 'Settings'], ['about', 'about', 'About']];
-$('#menu').innerHTML = `<div class="mhead"><img src="icons/wardi-192.png" alt=""><div><b>Wardi</b><small lang="ar">وردي</small></div></div><nav>${M.map(m => m ? `<a href="#${m[0]}" data-k="${m[0]}">${icon(m[1])}${m[2]}</a>` : '<hr>').join('')}<button id="m-share">${icon('share')}Share app</button></nav>`;
+$('#menu').innerHTML = `<div class="mhead"><div class="art" role="img" aria-label="Wardi"></div></div><nav>${M.map(m => m ? `<a href="#${m[0]}" data-k="${m[0]}">${icon(m[1])}${m[2]}</a>` : '<hr>').join('')}<button id="m-share">${icon('share')}Share app</button></nav>`;
 await initLang();
 let cur = '';
 function show() {
