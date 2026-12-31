@@ -13,7 +13,7 @@ const defaults = {
   place: { name: 'Makkah', country: 'Saudi Arabia', iso: 'SA', lat: 21.427, lng: 39.826, tz: 'Asia/Riyadh', src: 'sample' },
   auto: true, located: 0, theme: 'auto', lang: 'en',
   method: 'auto', asr: 'Shafi', hijri: 0,
-  on: true, voice: 'adhan-makkah',
+  on: true, voice: 'adhan-wardi',
   bell: { fajr: 1, dhuhr: 1, asr: 1, maghrib: 1, isha: 1 },
   iqama: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 },
   azkarOn: { m: 1, e: 1, s: 0 }, azkarAfter: { m: 20, e: 20, s: 90 }, white: 1,
@@ -38,6 +38,7 @@ delete S.mark;
 // Once, for people who had Wardi before the azan came on by itself.
 if (!S.v) { S.v = 2; if (saved) S.on = true; if ('switch' in HTMLInputElement.prototype && !navigator.vibrate && !NATIVE) S.buzz = false; }
 if (S.v < 3) { S.v = 3; S.lang = 'en'; } // once: everyone starts from English again
+if (S.v < 4) { S.v = 4; if (S.voice === 'adhan-makkah') S.voice = 'adhan-wardi'; } // once: the new default azan
 export const applyTheme = () => { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.dataset.theme = S.theme; NATIVE?.Bars?.setStyle({ style: { dark: 'DARK', light: 'LIGHT' }[S.theme] || 'DEFAULT' }).catch(() => {}); };
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 

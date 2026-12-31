@@ -13,7 +13,7 @@ const hm = (id, v, l) => `<label class="line" for="${id}">${l}<input id="${id}" 
 const toHm = s => { const d = s.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[^\d:.]/g, ''), m = /^(\d{1,2})[:.]?(\d{2})$/.exec(d); return m && +m[1] < 24 && +m[2] < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; };
 const chk = (id, on, l, sub) => `<label class="line"><span>${l}${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" id="${id}"${on ? ' checked' : ''}></label>`;
 const grp = (k, ic, t, now, html) => `<details class="grp" data-g="${k}"${open.has(k) ? ' open' : ''}><summary>${icon(ic)}<span>${t}<small>${now}</small></span>${icon('right')}</summary><div class="gb">${html}</div></details>`;
-const THEMES = { light: 'Light', dark: 'Dark', auto: 'Match phone' }, VOICE = { 'adhan-makkah': 'Makkah', 'adhan-madinah': 'Madinah', own: 'My recording' };
+const THEMES = { light: 'Light', dark: 'Dark', auto: 'Match phone' }, VOICE = { 'adhan-wardi': 'Wardi azan', 'adhan-makkah': 'Makkah', 'adhan-madinah': 'Madinah', own: 'My recording' };
 const HIJ = () => [-2, -1, 0, 1, 2].map(n => { const h = hij(addDay(today(), n - S.hijri)); return [n, `Today is ${h.d} ${MONTHS[h.m - 1]}${n ? '' : ' (Umm al-Qura)'}`]; });
 export async function render(arg) {
   if (arg) { open.clear(); open.add(arg); }
@@ -64,7 +64,7 @@ export async function render(arg) {
   $('#s-ta').onclick = () => add(() => render());
   $('#s-tz').onclick = () => { delete t.days[today()]; t.n = t.step = 0; again(); toast('Today’s count cleared'); };
   $$('[data-dc]', v).forEach(b => b.onclick = () => { t.custom.splice(+b.dataset.dc, 1); if (/^c\d/.test(t.set)) t.set = 'after'; t.n = t.step = 0; again(); });
-  $$('[data-del]', v).forEach(b => b.onclick = async () => { await delAudio(b.dataset.del); if (b.dataset.del === 'azan' && S.voice === 'own') S.voice = 'adhan-makkah'; again(); });
+  $$('[data-del]', v).forEach(b => b.onclick = async () => { await delAudio(b.dataset.del); if (b.dataset.del === 'azan' && S.voice === 'own') S.voice = 'adhan-wardi'; again(); });
   v.onchange = async e => {
     const x = e.target, id = x.id, max = +x.max || 180, n = Math.min(max, Math.max(0, parseInt(x.value) || 0));
     if (x.dataset.rec) { const f = x.files[0]; if (!f) return; try { await putAudio(x.dataset.rec, f); if (x.dataset.rec === 'azan') S.voice = 'own'; toast('Recording saved on this device'); } catch { toast('That file couldn’t be saved'); } return again(); }

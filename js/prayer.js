@@ -58,7 +58,7 @@ async function srcFor(kind, fajr) {
   const own = await getAudio(kind === 'iqama' ? 'iqama' : fajr ? 'azan-fajr' : 'azan') || (kind === 'azan' && fajr && S.voice === 'own' ? await getAudio('azan') : null);
   if (kind === 'iqama') return own ? URL.createObjectURL(own) : null;
   if (own && S.voice === 'own') return URL.createObjectURL(own);
-  return fajr ? 'audio/adhan-fajr.mp3' : `audio/${S.voice === 'own' ? 'adhan-makkah' : S.voice}.mp3`;
+  return fajr ? 'audio/adhan-fajr.mp3' : `audio/${S.voice === 'own' ? 'adhan-wardi' : S.voice}.mp3`;
 }
 function chime() {
   try {
@@ -153,7 +153,7 @@ export function planAlerts(now = Date.now()) {
   for (let i = 0; i < 16; i++, d = addDay(d, 1)) all.push(...eventsFor(d));
   const due = all.filter(e => e.at > now + 5000 && (DROID || e.kind !== 'iqama' || e.at < now + 1728e5)).sort((a, b) => a.at - b.at).slice(0, DROID ? 400 : 63);
   if (!due.length) return [];
-  const voice = S.voice === 'own' ? 'adhan-makkah' : S.voice;
+  const voice = S.voice === 'own' ? 'adhan-wardi' : S.voice;
   const list = due.map((e, i) => {
     const en = nameOf(e.k)?.[1] || '';
     const [title, body, sound] = e.kind === 'azan' ? [`${en} azan`, `${S.iqama[e.k] ? `Iqama at ${clock(new Date(e.at + S.iqama[e.k] * 6e4), S.place.tz)}. ` : ''}${DROID ? 'Tap to stop the azan.' : 'Tap to hear the full azan.'}`, e.k === 'fajr' ? 'adhan-fajr.wav' : `${voice}.wav`]
@@ -220,7 +220,8 @@ export async function toggleAzan() {
   if (S.on) { await unlock(); if (!EMBED && !NATIVE && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission().catch(() => {}); }
   toast(!S.on ? 'Azan is off' : NATIVE ? 'Azan is on' : 'Azan is on while Wardi is open'); render();
 }
-export const preview = kind => ring(kind, nextPrayer(new Date()).k, true);
+// 'Hear it' plays the chosen azan, so never the separate one of Fajr.
+export const preview = kind => { const { k } = nextPrayer(new Date()); ring(kind, kind === 'azan' && k === 'fajr' ? 'dhuhr' : k, true); };
 export function render() {
   const day = today(); T = timesFor(day);
   const now = new Date(), v = $('#v-prayer');
