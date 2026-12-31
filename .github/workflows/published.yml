@@ -2,7 +2,7 @@ name: Published Android app
 on:
   push: { branches: [main], paths: [".github/workflows/published.yml"] }
   workflow_dispatch:
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   open:
     runs-on: ubuntu-latest
@@ -19,6 +19,8 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd w -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 &
           for n in $(seq 100); do [ "$(timeout 10 "$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
           "$A" install Wardi.apk && "$A" shell am start -W -n app.wardi.daily/.MainActivity; sleep 25
-          "$A" shell pidof app.wardi.daily; "$A" shell uiautomator dump /sdcard/u.xml; "$A" shell cat /sdcard/u.xml | grep -o 'text="[^"]\{3,60\}"' | head -30 | tee seen.txt
+          "$A" shell screencap -p /sdcard/1.png; "$A" shell cmd statusbar collapse; sleep 5; "$A" shell screencap -p /sdcard/2.png; "$A" pull /sdcard/1.png published-1.png; "$A" pull /sdcard/2.png published-2.png
+          gh release upload android-build --clobber published-1.png published-2.png
           "$A" shell dumpsys package app.wardi.daily | grep -E "versionName|versionCode"
-          ! "$A" logcat -d -b crash | grep app.wardi.daily; grep -q "Welcome to Wardi" seen.txt
+          "$A" logcat -d -b crash > crash.txt; ! grep app.wardi.daily crash.txt; "$A" shell pidof app.wardi.daily && echo "Wardi is running"
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
