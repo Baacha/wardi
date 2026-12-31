@@ -1,0 +1,24 @@
+name: Published Android app
+on:
+  push: { branches: [main], paths: [".github/workflows/published.yml"] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install from the public link and open it
+        run: |
+          curl -fsSL -o Wardi.apk https://baacha.github.io/wardi/Wardi.apk && ls -l Wardi.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/avd"; mkdir -p "$ANDROID_AVD_HOME"; T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-36;google_apis;x86_64"; A="$ANDROID_HOME/platform-tools/adb"
+          (yes || true) | "$T/sdkmanager" --install "$I" emulator platform-tools > /dev/null
+          echo no | "$T/avdmanager" create avd -n w -k "$I" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd w -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 &
+          for n in $(seq 100); do [ "$(timeout 10 "$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+          "$A" install Wardi.apk && "$A" shell am start -W -n app.wardi.daily/.MainActivity; sleep 25
+          "$A" shell pidof app.wardi.daily; "$A" shell uiautomator dump /sdcard/u.xml; "$A" shell cat /sdcard/u.xml | grep -o 'text="[^"]\{3,60\}"' | head -30 | tee seen.txt
+          "$A" shell dumpsys package app.wardi.daily | grep -E "versionName|versionCode"
+          ! "$A" logcat -d -b crash | grep app.wardi.daily; grep -q "Welcome to Wardi" seen.txt
