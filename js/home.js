@@ -16,7 +16,6 @@ const PIC = {
 };
 PIC.calendar = '<rect x="10" y="8" width="44" height="40" rx="5" fill="#fff" stroke="currentColor" stroke-width="3"/><path d="M10 13a5 5 0 0 1 5-5h34a5 5 0 0 1 5 5v7H10z" fill="currentColor"/><path d="M22 4v8M42 4v8" stroke="#d6a128" stroke-width="3.500"/><path d="M38 41a9 9 0 1 1 0-15 7.500 7.500 0 1 0 0 15z" fill="#d6a128"/>';
 PIC.book = '<path d="M15 9a5 5 0 0 1 5-5h37v46H21a6 6 0 0 1-6-6z" fill="currentColor"/><path d="M53 39H21a3.500 3.500 0 0 0 0 7h32z" fill="#fff"/><path d="M40 4h10v18l-5-4-5 4z" fill="#d6a128"/>';
-PIC.kids = '<path d="M37 14C30 9 20 8 8 8v34c12 0 22 1 29 6 7-5 17-6 29-6V8c-12 0-22 1-29 6z" fill="#fff" stroke="currentColor" stroke-width="3"/><path d="M37 14v34" stroke="currentColor" stroke-width="2.500"/><path d="M31 20c1 6-2 8-9 8s-9-3-7-9" stroke="currentColor" stroke-width="3.500"/><circle cx="22.500" cy="35" r="2.600" fill="currentColor"/><path d="m45 36 1.500-6L62 13l5 4.500L51 34.500z" fill="#d6a128"/>';
 PIC.stats = '<path d="M12 48h46" stroke="currentColor" stroke-width="3"/><path d="M16 30h9v16h-9zM45 8h9v38h-9z" fill="currentColor"/><path d="M30 19h10v27H30z" fill="#d6a128"/>';
 PIC.score = '<rect x="17" y="7" width="40" height="44" rx="5" fill="#fff" stroke="currentColor" stroke-width="3.500"/><path d="M27 4h20v9H27z" fill="currentColor"/><path d="m24 24 3 3 6-6M24 38l3 3 6-6" stroke="#d6a128" stroke-width="3"/><path d="M39 25h11M39 39h11" stroke="currentColor" stroke-width="3"/>';
 PIC.qibla = '<circle cx="30" cy="27" r="22" fill="#fff" stroke="currentColor" stroke-width="3"/><path d="m30 10 7 21-7-4-7 4z" fill="#d6a128"/><path d="M30 5v3M30 46v3M8 27h3M49 27h3" stroke="currentColor" stroke-width="2.500"/>';
@@ -61,7 +60,7 @@ export async function render() {
     <button class="dh" id="h-d" aria-expanded="false"><span class="dt">Dhikr of the day</span><span class="ar">…</span></button>
     <div class="ex4">${tile('quran', 'khatmah', 'Quran')}${tile('score', 'score', 'Scorecard', `<i class="num">${sc.pct}%</i>`)}${tile('azkar/' + az, az === 'm' ? 'azkar' : 'evening', az === 'm' ? 'Morning azkar' : 'Evening azkar')}${tile('azkar/ds', 'dhikr', 'Daily dhikr')}
       ${tile('tasbih', 'tasbih', 'Tasbih')}${tile('qibla', 'qibla', 'Qibla')}${tile('prayer', 'prayer', 'Prayer times')}${tile('azkar/s', 'sleep', 'Sleep azkar')}
-      ${tile('calendar', 'calendar', 'Calendar')}${tile('khatmah', 'book', 'Khatmah', k ? `<i class="num">${Math.floor(k.done / 6.04)}%</i>` : '')}${tile('kids', 'kids', 'Kids Arabic')}${tile('stats', 'stats', 'Statistics')}</div></div>`;
+      ${tile('calendar', 'calendar', 'Calendar')}${tile('khatmah', 'book', 'Khatmah', k ? `<i class="num">${Math.floor(k.done / 6.04)}%</i>` : '')}${tile('stats', 'stats', 'Statistics')}</div></div>`;
   $('#h-place').onclick = placeDialog; $('#h-lang').onclick = langDialog;
   try {
     const Z = await load('azkar'), all = [...Z.m, ...Z.e, ...Z.x], i = Math.floor(Date.parse(d) / 864e5), z = all.find(x => x[0] === DAILY[i % DAILY.length]), b = $('#h-d'); if (!b) return;

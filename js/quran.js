@@ -1,4 +1,4 @@
-import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, putAudio, getAudio, audioKeys, logPages, SILENCE } from './core.js';
+import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, DROID, putAudio, getAudio, audioKeys, logPages, SILENCE } from './core.js';
 import { tr } from './i18n.js';
 const HOST = 'https://cdn.mp3quran.net/audio/';
 export const RIWAYAT = { hafs: ['Hafs ‘an ‘Asim', 'r3'], khalaf: ['Khalaf ‘an Hamzah', 'r1'], soosi: ['As-Susi ‘an Abi ‘Amr', 'r2'] };
@@ -193,7 +193,12 @@ au.ontimeupdate = () => {
   const r = $('#a-r'); if (r && !r.matches(':active') && b > a) r.value = x / (b - a) * 1000; if ($('#a-t') && t) $('#a-t').textContent = `${mm(x)} / ${mm(b - a)}`;
   if (!au.paused && t >= a - 1) { follow(); if (Math.abs(x - last) > 5) { last = x; setPos(x); save(); } }
 };
-au.onplay = au.onpause = sync; au.onerror = () => { if (loaded && au.getAttribute('src')) fail(); };
+// Android stops a sound once the screen is off unless a small service, with its own notification, holds it. The
+// short wait lets one surah follow another without a break.
+let held = 0;
+const hold = () => { if (!DROID || au.getAttribute('src') === SILENCE) return; clearTimeout(held); if (!au.paused) NATIVE.Phone.playing({ on: true, title: tr(title()), stop: tr('Stop') }).catch(() => {}); else held = setTimeout(() => NATIVE.Phone.playing({ on: false }).catch(() => {}), 8000); };
+if (DROID) NATIVE.Phone.addListener('stop', () => pause());
+au.onplay = au.onpause = () => { sync(); hold(); }; au.onerror = () => { if (loaded && au.getAttribute('src')) fail(); };
 function done() { au.pause(); setPos(0); save(); loaded = ''; const r = $('#a-r'); if (r) r.value = 0; sync(); }
 au.onended = () => { if (loaded !== key()) return; if (taf()) return done(); setPos(0); if (S.track < 114) { S.track++; play(); } else { now = null; paint(); save(); } };
 if ('mediaSession' in navigator) for (const [k, f] of [['play', () => { if (au.getAttribute('src')) au.play(); }], ['pause', () => au.pause()], ['previoustrack', () => turn(-1)], ['nexttrack', () => turn(1)]]) try { navigator.mediaSession.setActionHandler(k, f); } catch {}
