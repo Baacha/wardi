@@ -13,8 +13,8 @@ function beads(n, goal) {
 export function render() {
   const st = steps(), x = t(); if (x.step >= st.length) x.step = 0;
   const [ar, en, goal] = st[x.step], day = x.days[today()] || 0;
-  $('#v-tasbih').innerHTML = `<div class="wrap tas"><div class="scroll chips" role="tablist">${Object.entries(SETS).map(([k, v]) => `<button role="tab" data-set="${k}" aria-selected="${x.set === k}">${v[0]}</button>`).join('')}${x.custom.map((c, i) => `<button role="tab" data-set="c${i}" aria-selected="${x.set === 'c' + i}">${esc(c[1] || c[0])}</button>`).join('')}<button id="t-add">Add your own</button></div>
-  <div class="tgrid"><div class="twho"><h1 class="ar${ar.length > 50 ? ' long' : ''}" lang="ar" dir="rtl">${esc(ar)}</h1><p>${esc(en)}</p>
+  $('#v-tasbih').innerHTML = `<div class="wrap tas"><div class="scroll chips" role="tablist">${Object.entries(SETS).map(([k, v]) => `<button role="tab" data-set="${k}" aria-selected="${x.set === k}">${v[0]}</button>`).join('')}${x.custom.map((c, i) => `<button role="tab" data-set="c${i}" aria-selected="${x.set === 'c' + i}"><span data-raw>${esc(c[1] || c[0])}</span></button>`).join('')}<button id="t-add">Add your own</button></div>
+  <div class="tgrid"><div class="twho"><h1 class="ar${ar.length > 50 ? ' long' : ''}" lang="ar" dir="rtl">${esc(ar)}</h1><p class="tl">${esc(en)}</p>
     ${st.length === 1 && x.set[0] !== 'c' ? `<div class="goals" role="group" aria-label="Count to">${[33, 100, 1000].map(g => `<button data-goal="${g}" aria-pressed="${goal === g}">${g.toLocaleString()}</button>`).join('')}</div>` : ''}
     ${st.length > 1 ? `<ol class="steps">${st.map((s, i) => `<li class="${i < x.step ? 'done' : i === x.step ? 'cur' : ''}">${s[3] || s[1]}<b>${s[2]}</b></li>`).join('')}</ol>` : ''}</div>
   <button id="t-tap" aria-label="Count one">${beads(x.n, goal)}<span class="big num" id="t-n">${x.n}</span><span class="of">${goal ? `of ${goal}` : 'no limit'}</span></button>
