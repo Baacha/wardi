@@ -126,7 +126,7 @@ async function play(n, ayah = 0) { // n: another surah; ayah: start from this ve
   const wait = []; if (taf()) wait.push(loadTafsir()); else wait.push(timing()); // iPhone still counts this as part of the tap
   let t; try { [t] = await Promise.all(wait); } catch { return fail(); }
   if (my !== run) return;
-  if (taf() && !seg()) { bar(); return toast('This sheikh’s recordings have no tafsir for this verse'); }
+  if (taf() && !seg()) { bar(); return toast(TAF[S.sheikh].part ? 'The tafsir of this verse isn’t ready yet. It’s coming soon.' : 'This sheikh’s recordings have no tafsir for this verse'); }
   if (ayah > 1) { if (t) S.pos = t[ayah - 1]; else toast('This recording can’t start from a verse, so it plays from the start of the surah'); }
   save(); mode(false); const k = key(), mine = own.has(k) ? await getAudio(k) : null; if (my !== run) return;
   if (!mine && EMBED) return bar();

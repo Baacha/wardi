@@ -27,5 +27,6 @@ for s in src:
         if n == 1: A.append([])
         A[c - 1].append(V.get(k, 0))
     T[s] = {'base': src[s]['base'], 'f': [x[0] for x in src[s]['l']]}; put(A, f'tv-{s}.json')
+    if len(V) < len(ALL): T[s]['part'] = 1
     if D: print(s, 'on their own', own, 'in groups', grp, 'none', sum(k not in V for k in ALL), 'median s', round(st.median(D)), 'under 6s', sum(x < 6 for x in D), 'over 15 min', sum(x > 900 for x in D), 'largest group', max(B))
 put(T, 'tafsir.json')
