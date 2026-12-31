@@ -11,7 +11,7 @@ def one(a):
     if not os.path.exists(f): print('no transcript', s, i, flush=True); return
     t = f'{out}/{s}-{i}.tmp'; open(t, 'wb').write(gzip.open(f).read())
     S, op, dur, W = lesson(t, ALL[lo:hi]); os.remove(t)
-    json.dump({'lo': lo, 'hi': hi, 'open': op, 'dur': dur, 's': S}, open(o, 'w')); print(s, i, ALL[lo], ALL[hi - 1], 'found', len(S), '/', hi - lo, 'opening', op, flush=True)
+    json.dump({'lo': lo, 'hi': hi, 'open': op, 'dur': dur, 's': S, 'first': lesson.first}, open(o, 'w')); print(s, i, ALL[lo], ALL[hi - 1], 'found', len(S), '/', hi - lo, 'opening', op, flush=True)
 def jobs(s, d, out):
     L = [(i, x) for i, x in enumerate(json.load(open('/tmp/claude-0/s/719146163574/scratchpad/asr/src.json'))[s]['l']) if x[1]]; J = []
     L.sort(key=lambda a: IX[f'{a[1][1]}:{a[1][2]}'])

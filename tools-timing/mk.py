@@ -17,6 +17,15 @@ for s in src:
         for b in o: # only recited, then explained with the next verse
             if a and S[b][0] - S[a][0] < 8 and a.split(':')[0] == b.split(':')[0]: del S[b]
             else: a = b
+        # the opening verse of a surah was not matched: begin where its words are first heard, not at the next verse
+        lead = {}
+        for n, k in enumerate(keys):
+            if k in S or not (n == 0 or k.endswith(':1')): continue
+            nx = next((q for q in keys[n:] if q in S), None); pv = next((q for q in reversed(keys[:n]) if q in S), None)
+            if not nx or nx.split(':')[0] != k.split(':')[0]: continue
+            m = [x['first'][q] for q in keys[n:keys.index(nx)] if q in x.get('first', {})]
+            at = x['open'] if n == 0 and x['open'] else min(m) - .6 if m else 0 if n == 0 else None
+            if at is not None and at < S[nx][0] and (not pv or at > S[pv][0] + 3): S[nx][0] = max(at, 0)
         found = [k for k in keys if k in S]; end = {k: (S[found[j + 1]][0] if j + 1 < len(found) else x['dur']) for j, k in enumerate(found)}
         G = {k: [k] for k in found}; cur = None; wait = []
         for k in keys:
