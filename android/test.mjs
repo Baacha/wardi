@@ -42,10 +42,14 @@ sh('cmd statusbar expand-notifications'); await wait(2); sh('uiautomator dump /s
 if (m) { adb('logcat', '-c'); sh(`input tap ${(+m[1] + +m[3]) / 2} ${(+m[2] + +m[4]) / 2}`); await wait(7); p = await page(); watch(); await wait(3); shot('tapped'); console.log('after the tap', await p.evaluate(() => [document.querySelector('#alarm').hidden, document.querySelector('#al-play')?.hidden, location.hash].join())); ok('tap: azan stops', !ringing(), sounding().join('\n')); ok('tap: the words open', await p.evaluate(() => !document.querySelector('#alarm').hidden && !document.querySelector('#al-play').hidden)); await p.evaluate(() => document.querySelector('#al-stop')?.click()); }
 // the Stop button, at the next azan, with older alerts waiting in the list
 sh('input keyevent 3'); await wait(4); await clock(azans[2].at - 12000); await wait(20); ok('next azan sounds with other alerts waiting', ringing(), sounding().join('\n') || 'silence');
-sh('cmd statusbar expand-notifications'); await wait(2); sh('uiautomator dump /sdcard/u.xml'); const st = /text="Stop"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(sh('cat /sdcard/u.xml')); shot('stop'); ok('Stop button is there', !!st);
+sh('cmd statusbar expand-notifications'); await wait(2); sh('uiautomator dump /sdcard/u.xml'); const st = /text="stop"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i.exec(sh('cat /sdcard/u.xml')); shot('stop'); ok('Stop button is there', !!st);
 if (st) { sh(`input tap ${(+st[1] + +st[3]) / 2} ${(+st[2] + +st[4]) / 2}`); await wait(3); ok('Stop button stops the azan', !ringing() && !/ServiceRecord[^\n]*AzanService/.test(sh(`dumpsys activity services ${P}`))); } sh('cmd statusbar collapse');
+// opened from its icon while the azan sounds
+sh('input keyevent 3'); await wait(4); await clock(azans[3].at - 12000); await wait(40); ok('fourth azan sounds', ringing(), 'silence'); p = await open(); watch(); await wait(6); shot('icon');
+ok('icon: azan goes on, with its screen', ringing() && await p.evaluate(() => !document.querySelector('#alarm').hidden), sounding().join('\n') || 'silence'); await p.evaluate(() => document.querySelector('#al-stop').click()); await wait(2); ok('icon: Stop azan stops it', !ringing() && await p.evaluate(() => document.querySelector('#alarm').hidden));
+sh('input keyevent 3'); await wait(4);
 // a phone on silent stays quiet
-sh('cmd audio set-ringer-mode SILENT'); await clock(azans[3].at - 12000); await wait(20); console.log('ringer', sh('dumpsys audio').match(/mode \(external\) = (\w+)/)?.[1]); ok('on silent: alert without sound', !ringing() && shown().length > 0, shown().join('\n')); sh('cmd audio set-ringer-mode NORMAL');
+sh('cmd audio set-ringer-mode SILENT'); await clock(azans[4].at - 12000); await wait(20); console.log('ringer', sh('dumpsys audio').match(/mode \(external\) = (\w+)/)?.[1]); ok('on silent: alert without sound', !ringing() && shown().length > 0, shown().join('\n')); sh('cmd audio set-ringer-mode NORMAL');
 // 3. Quran with the screen off
 p = await open(); await p.evaluate(() => location.hash = 'quran'); await wait(3); await p.evaluate(() => document.querySelector('#a-play').click()); await wait(12);
 const net = sounding().length > 0; ok('Quran plays', net, sounding()); ok('Quran service is on', /PlayService/.test(sh(`dumpsys activity services ${P}`)));

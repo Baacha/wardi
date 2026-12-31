@@ -99,21 +99,21 @@ const AZAN = fajr => [['اللَّهُ أَكْبَرُ', 4, 'Allah is the great
 const IQAMA = hanafi => AZAN(false).slice(0, 5).map(([a, n, e], i) => [a, hanafi ? n : i ? 1 : 2, e]).concat([['قَدْ قَامَتِ الصَّلَاةُ', 2, 'The prayer has begun'], ['اللَّهُ أَكْبَرُ', 2, 'Allah is the greatest'], ['لَا إِلَهَ إِلَّا اللَّهُ', 1, 'There is no god but Allah']]);
 const callHtml = rows => `<ol class="call">${rows.map(([a, n, e]) => `<li><p class="ar" lang="ar" dir="rtl">${a}</p><p>${e}</p><b>${n}×</b></li>`).join('')}</ol>`;
 
-export async function ring(kind, k, preview, still) { // still: the words without the sound
+export async function ring(kind, k, preview, still) { // still: the words without the sound; 'on': Android's azan player is sounding already
   const [, en, ar] = nameOf(k), el = $('#alarm'), isAzan = kind === 'azan';
   el.innerHTML = `<div class="ainner"><p>${isAzan ? 'Azan' : 'Iqama'}</p><h2 id="al-title">${en}${S.lang === 'ar' ? '' : `<span lang="ar">${ar}</span>`}</h2>
     <p class="anote">${isAzan ? (S.iqama[k] ? `Iqama ${S.iqama[k]} minutes after the azan` : 'It is time to pray') : 'Stand for prayer'}</p>
     ${callHtml(isAzan ? AZAN(k === 'fajr') : IQAMA(S.asr === 'Hanafi'))}
     <div class="abtn"><button class="primary" id="al-play" hidden>Play sound</button><button id="al-stop">${isAzan ? 'Stop azan' : 'Close'}</button></div></div>`;
-  if (DROID) NATIVE.Phone.hush().catch(() => {});
+  const hush = () => { if (DROID) NATIVE.Phone.hush().catch(() => {}); }; if (still !== 'on') hush();
   el.hidden = false; $('#al-stop').focus(); rang = preview ? 0 : Date.now();
-  const close = () => { rang = 0; stopSound(); el.hidden = true; };
+  const close = () => { rang = 0; stopSound(); hush(); el.hidden = true; };
   $('#al-stop').onclick = close;
   if (!preview) notify(isAzan ? `${en}: time to pray` : `${en}: iqama`, S.place.name, `${kind}-${k}`);
   const src = await srcFor(kind, k === 'fajr'), a = isAzan ? azan : iq;
   if (el.hidden) return; if (!src) { if (!still) chime(); return; }
   const go = async () => { const ok = await playAlarm(a, src); const b = $('#al-play'); if (b) b.hidden = ok; };
-  $('#al-play').onclick = go; if (still) $('#al-play').hidden = false; else go();
+  $('#al-play').onclick = go; if (!still) go(); else if (still !== 'on') $('#al-play').hidden = false;
 }
 // The azan sounds only at its own minute. If the phone was asleep or Wardi was in the background when the
 // time came, reopening shows a quiet line instead of a late azan.
@@ -188,6 +188,8 @@ async function turnOnNative(quiet) {
   if (p.display === 'granted') return true;
   if (!quiet) blocked('al'); return false;
 }
+// Opened while the azan sounds: its words and the Stop button are shown.
+const sounding = async () => { if (!DROID) return; const { k } = await NATIVE.Phone.now().catch(() => ({})); if (k && $('#alarm').hidden) ring('azan', k, true, 'on'); };
 export function startNative() {
   if (!NATIVE) return;
   NATIVE.LocalNotifications.addListener('localNotificationActionPerformed', ({ notification: n }) => {
@@ -197,8 +199,8 @@ export function startNative() {
     if (x.kind === 'fast') { location.hash = 'calendar'; return; }
     if ((x.kind === 'azan' || x.kind === 'iqama') && Date.now() - x.at < 9e5) { S.fired[x.id] = 1; save(); ring(x.kind, x.k, true, DROID); }
   });
-  NATIVE.App.addListener('resume', async () => { curDay = ''; tick(); autoPlace(); if (S.on && (await NATIVE.LocalNotifications.checkPermissions()).display !== 'granted') toast('Notifications are off for Wardi, so the azan can’t sound'); syncAlerts(!DROID); });
-  syncAlerts(true);
+  NATIVE.App.addListener('resume', async () => { sounding(); curDay = ''; tick(); autoPlace(); if (S.on && (await NATIVE.LocalNotifications.checkPermissions()).display !== 'granted') toast('Notifications are off for Wardi, so the azan can’t sound'); syncAlerts(!DROID); });
+  syncAlerts(true); sounding();
 }
 
 // --- view --------------------------------------------------------------

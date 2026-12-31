@@ -25,6 +25,7 @@ import androidx.core.app.ServiceCompat;
 public class AzanService extends Service {
 
     static final String STOP = "stop";
+    static volatile String now; // the prayer whose azan is sounding
     private MediaPlayer player;
     private AudioFocusRequest focus;
     private Notification alert; // as it stays in the list once the azan is over
@@ -56,11 +57,13 @@ public class AzanService extends Service {
             player.setOnErrorListener((p, a, b) -> { end(true); return true; });
             player.prepare();
             player.start();
+            now = in.getStringExtra("k");
         } catch (Exception e) { end(true); }
         return START_NOT_STICKY;
     }
 
     private void release() {
+        now = null;
         if (player != null) { player.release(); player = null; }
         if (focus != null) { getSystemService(AudioManager.class).abandonAudioFocusRequest(focus); focus = null; }
     }

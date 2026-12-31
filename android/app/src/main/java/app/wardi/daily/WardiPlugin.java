@@ -41,9 +41,13 @@ public class WardiPlugin extends Plugin {
 
     @PluginMethod
     public void hush(PluginCall call) { // the azan of a closed Wardi, once the app takes over
+        AzanService.now = null;
         getContext().stopService(new Intent(getContext(), AzanService.class));
         call.resolve();
     }
+
+    @PluginMethod
+    public void now(PluginCall call) { call.resolve(new JSObject().put("k", AzanService.now)); }
 
     // --- recitation with the screen off ---
     @PluginMethod
