@@ -1,0 +1,90 @@
+// The smaller pages behind the side menu: khatmah, index and bookmarks, notes, statistics, guide, about, share.
+import { $, $$, S, save, esc, icon, load, toast, today, addDay, EMBED, NATIVE } from './core.js';
+const date = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const go = p => { S.page = p; save(); location.hash = 'quran'; };
+const surah = (SUR, p) => { let i = 113; while (SUR[i][4] > p) i--; return SUR[i][0]; };
+const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+
+// --- khatmah: one full reading of the Quran, in daily portions ----------
+export const khatmah = { render() {
+  const v = $('#v-khatmah'), k = S.khatmah;
+  if (!k) {
+    v.innerHTML = `<div class="wrap pg"><h2>Start a khatmah</h2><p>Choose how long you want to take. Wardi works out how many pages to read each day.</p><label class="f" for="k-d">Finish in</label><div class="row"><input id="k-d" type="number" inputmode="numeric" min="1" max="604" value="30"> days</div><p class="fine" id="k-e"></p>
+      <label class="f" for="k-p">Pages already read (0 to start from the beginning)</label><input id="k-p" type="number" inputmode="numeric" min="0" max="603" value="0"><button class="primary wide" id="k-go">Start</button>${S.khatmahs ? `<p>Khatmahs completed: ${S.khatmahs}</p>` : ''}</div>`;
+    const D = () => Math.min(604, Math.max(1, parseInt($('#k-d').value) || 30)), P = () => Math.min(603, Math.max(0, parseInt($('#k-p').value) || 0));
+    const say = () => { $('#k-e').textContent = `About ${Math.ceil((604 - P()) / D())} pages a day, finishing ${date(addDay(today(), D() - 1))}.`; };
+    $('#k-d').oninput = $('#k-p').oninput = say; say();
+    $('#k-go').onclick = () => { S.khatmah = { start: today(), days: D(), from: P(), done: P() }; save(); khatmah.render(); };
+    return;
+  }
+  if (k.done >= 604) {
+    v.innerHTML = '<div class="wrap pg kh"><h2>Khatmah complete</h2><p style="margin:auto">You have read all 604 pages. May Allah accept it from you.</p><button class="primary wide" id="k-new">Start another</button></div>';
+    $('#k-new').onclick = () => { S.khatmahs++; S.khatmah = null; save(); khatmah.render(); }; return;
+  }
+  const n = days(k.start, today()) + 1, target = Math.min(604, k.from + Math.ceil((604 - k.from) * Math.min(n, k.days) / k.days)), left = target - k.done;
+  v.innerHTML = `<div class="wrap pg"><div class="kh"><b class="num">${Math.floor(k.done / 6.04)}%</b><p style="margin:auto">${k.done} of 604 pages</p><div class="pbar"><i style="width:${k.done / 6.04}%"></i></div></div>
+    <h2>${n > k.days ? 'Past your finish date' : `Day ${n} of ${k.days}`}</h2><p>${left > 0 ? `Read pages ${k.done + 1} to ${target} to finish today’s portion.` : 'Today’s portion is done. You can read ahead.'}</p>
+    <button class="primary wide" id="k-r">${icon('quran')}Continue at page ${k.done + 1}</button>${left > 0 ? `<button class="wide" id="k-t">${icon('check')}I’ve read today’s pages</button>` : ''}
+    <p class="fine">Pages you read in order inside Wardi are counted for you.</p><label class="f" for="k-x">Read elsewhere? Last page you finished</label><div class="row"><input id="k-x" type="number" inputmode="numeric" min="0" max="604" value="${k.done}"><button id="k-s">Update</button></div>
+    <h2>Finish date</h2><p>${date(addDay(k.start, k.days - 1))}</p><button id="k-q">Stop this khatmah</button></div>`;
+  $('#k-r').onclick = () => go(k.done + 1);
+  $('#k-t')?.addEventListener('click', () => { k.done = target; save(); khatmah.render(); });
+  $('#k-s').onclick = () => { k.done = Math.min(604, Math.max(0, parseInt($('#k-x').value) || 0)); save(); khatmah.render(); };
+  $('#k-q').onclick = sure('Tap again to stop it', () => { S.khatmah = null; save(); khatmah.render(); });
+} };
+const sure = (msg, f) => e => { const b = e.currentTarget; if (b.dataset.sure) return f(); b.dataset.sure = 1; const t = b.innerHTML; b.textContent = msg; setTimeout(() => { delete b.dataset.sure; if (b.isConnected) b.innerHTML = t; }, 3000); };
+
+// --- index and bookmarks ------------------------------------------------
+let tab = '';
+export const index = { async render() {
+  const v = $('#v-index'); tab ||= S.marks.length ? 'b' : 's';
+  let SUR, JUZ; try { [SUR, JUZ] = await Promise.all([load('surahs'), load('juz')]); } catch { v.innerHTML = '<div class="wrap pg"><p>The index didn’t load. Check your connection.</p></div>'; return; }
+  const body = { s: () => `<ul class="pick sur">${SUR.map((s, i) => `<li><button data-p="${s[4]}"><i class="num">${i + 1}</i><b>${esc(s[0])}<small>${esc(s[2])}, page ${s[4]}</small></b><span lang="ar">${s[1]}</span></button></li>`).join('')}</ul>`,
+    j: () => `<ul class="pick sur">${JUZ.map((p, i) => `<li><button data-p="${p}"><i class="num">${i + 1}</i><b>Juz ${i + 1}<small>${esc(surah(SUR, p))}, page ${p}</small></b></button></li>`).join('')}</ul>`,
+    b: () => S.marks.length ? `<ul class="pick sur">${S.marks.map(m => `<li><button data-p="${m.page}"><b>${esc(surah(SUR, m.page))}<small>Page ${m.page}, saved ${date(m.at)}</small></b></button><button class="icon" data-x="${m.page}" aria-label="Remove bookmark, page ${m.page}">${icon('bin')}</button></li>`).join('')}</ul>` : '<p>No bookmarks yet. While reading, tap the ribbon at the top of the page to save it here.</p>' }[tab]();
+  v.innerHTML = `<div class="wrap pg idx"><div class="seg3">${[['b', 'Bookmarks'], ['s', 'Surahs'], ['j', 'Juz']].map(([k, l]) => `<button data-t="${k}" aria-pressed="${k === tab}">${l}</button>`).join('')}</div>${body}</div>`;
+  $$('[data-t]', v).forEach(b => b.onclick = () => { tab = b.dataset.t; index.render(); });
+  $$('[data-p]', v).forEach(b => b.onclick = () => go(+b.dataset.p));
+  $$('[data-x]', v).forEach(b => b.onclick = () => { S.marks = S.marks.filter(m => m.page !== +b.dataset.x); save(); index.render(); });
+} };
+
+// --- notes --------------------------------------------------------------
+export const notes = { async render(page, verse) {
+  const v = $('#v-notes'); let SUR; try { SUR = await load('surahs'); } catch { SUR = null; }
+  const ref = n => !n.page ? '' : n.v && SUR ? `${SUR[n.v.split(':')[0] - 1][0]} ${n.v.split(':')[1]}, page ${n.page}` : `${SUR ? surah(SUR, n.page) + ', page' : 'Page'} ${n.page}`;
+  const at = page ? { page: +page, v: verse } : null;
+  v.innerHTML = `<div class="wrap pg"><label class="f" for="n-t">${at ? `Note on ${esc(ref(at))}` : 'New note'}</label><textarea id="n-t" dir="auto" maxlength="5000" placeholder="A reflection, a reminder, something to look up"></textarea><button class="primary wide" id="n-s">Save note</button>
+    <p class="fine">Notes stay on this device. ${at ? '' : 'To attach one to a verse, tap the verse in the Mushaf and choose Add a note.'}</p>
+    <ul class="nl">${S.notes.map(n => `<li><p dir="auto">${esc(n.t)}</p><div class="row"><span>${n.page ? `<a href="#quran" data-p="${n.page}">${esc(ref(n))}</a><br>` : ''}<small>${date(n.id)}</small></span><button data-x="${n.id}">Delete</button></div></li>`).join('')}</ul></div>`;
+  $('#n-s').onclick = () => { const t = $('#n-t').value.trim(); if (!t) return $('#n-t').focus(); S.notes.unshift({ id: Date.now(), t, ...at }); save(); toast('Note saved'); at ? location.hash = 'notes' : notes.render(); };
+  $$('[data-p]', v).forEach(b => b.onclick = () => { S.page = +b.dataset.p; save(); });
+  $$('[data-x]', v).forEach(b => b.onclick = sure('Tap again to delete', () => { S.notes = S.notes.filter(n => n.id !== +b.dataset.x); save(); notes.render(); }));
+} };
+
+// --- statistics ---------------------------------------------------------
+export const stats = { render() {
+  const d = today(), wk = [...Array(7)].map((_, i) => addDay(d, i - 6)), T = S.tasbih.days, R = S.days;
+  let streak = 0; for (let x = R[d] ? d : addDay(d, -1); R[x]; x = addDay(x, -1)) streak++;
+  const sum = o => Object.values(o).reduce((a, b) => a + b, 0), az = wk.reduce((n, x) => n + (S.azdone[x]?.m || 0) + (S.azdone[x]?.e || 0), 0);
+  const chart = (o, what, none) => { if (!wk.some(x => o[x])) return `<p class="fine">${none}</p>`; const m = Math.max(1, ...wk.map(x => o[x] || 0)); return `<div class="wk" role="img" aria-label="${what}, last 7 days: ${wk.map(x => o[x] || 0).join(', ')}">${wk.map(x => `<div title="${date(x)}: ${o[x] || 0}">${o[x] ? `<span class="num">${o[x].toLocaleString()}</span><i style="height:${Math.max(3, o[x] / m * 135)}px"></i>` : ''}</div>`).join('')}</div><div class="wkd" aria-hidden="true">${wk.map(x => `<span${x === d ? ' class="t"' : ''}>${new Date(x + 'T12:00Z').toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</span>`).join('')}</div>`; };
+  $('#v-stats').innerHTML = `<div class="wrap pg"><h2 style="margin-top:4px">Pages of Quran read</h2><div class="sts"><p><b class="num">${R[d] || 0}</b><span>today</span></p><p><b class="num">${streak}</b><span>${streak === 1 ? 'day' : 'days'} in a row</span></p></div>${chart(R, 'Pages read', 'Your last 7 days will appear here once you start reading.')}
+    <h2>Tasbih counted</h2><div class="sts"><p><b class="num">${(T[d] || 0).toLocaleString()}</b><span>today</span></p><p><b class="num">${sum(T).toLocaleString()}</b><span>in the last 60 days</span></p></div>${chart(T, 'Tasbih counted', 'Your last 7 days will appear here once you start counting.')}
+    <h2>Azkar and khatmah</h2><div class="sts"><p><b class="num">${az}</b><span>azkar sessions finished this week, of 14</span></p><p><b class="num">${S.khatmahs + (S.khatmah?.done >= 604 ? 1 : 0)}</b><span>khatmahs completed</span></p></div>
+    <p class="fine">A page counts once it has been open for 12 seconds. These numbers stay on this device.</p></div>`;
+} };
+
+// --- guide and about ----------------------------------------------------
+export const learn = { render() {
+  const L = [['Let Wardi find you', 'Allow location when asked. Prayer times and the qibla follow you when you travel. To fix one city instead, open Settings, Location.'], ['Turn on the azan', NATIVE ? 'Open Settings, Azan. It sounds even when Wardi is closed. Tap the alert to hear the full azan.' : 'Open Settings, Azan. It sounds while Wardi is open. For alerts when it is closed, add the times to your calendar from the same place.'], ['Read the Mushaf', 'Swipe right for the next page and left to go back. Tap the surah name to jump to any page, juz or surah. The ribbon saves a bookmark.'], ['Listen to Sheikh Abdur-Rasheed Sufi', 'Press play under the page. Tap his name to choose another surah.'], ['Write a note', 'Tap a verse, then Add a note. Find your notes in the menu.'], ['Finish a khatmah', 'Choose how many days. Wardi gives you a daily portion and counts the pages you read.'], ['Count tasbih', 'Tap anywhere on the beads. Undo takes one back. Add your own dhikr in Settings, Tasbih.'], ['Find the qibla', 'Open Prayer, then Qibla, and tap Use phone compass. Hold the phone flat and turn until the Kaaba reaches the top.']];
+  $('#v-learn').innerHTML = `<div class="wrap pg"><ol class="steps2">${L.map(([h, t]) => `<li><b>${h}</b><p>${t}</p></li>`).join('')}</ol></div>`;
+} };
+export const about = { render() {
+  $('#v-about').innerHTML = `<div class="wrap pg"><p style="text-align:center"><img src="icons/wardi-192.png" alt="" width="120" style="border-radius:27px"></p><h2 style="text-align:center;margin-top:8px">Wardi <span class="ar" lang="ar">وردي</span></h2><p style="text-align:center;margin:auto">Powered by Hassan Basha</p>
+    <h2>Where everything comes from</h2><p><b>Mushaf:</b> the 604 pages of the Madinah Mushaf, in the fonts of the King Fahd Glorious Quran Printing Complex.</p><p><b>Recitation:</b> Sheikh Abdur-Rasheed Sufi, streamed from mp3quran.net.</p><p><b>Azkar:</b> Hisn al-Muslim, with a source under each one.</p><p><b>Prayer times and qibla:</b> calculated on your device with the open-source Adhan library. Check them against your local mosque.</p>
+    <h2>Your information</h2><p>Your location, counts, notes and bookmarks stay on this device. Wardi has no accounts, adverts or tracking. The recitation is fetched from mp3quran.net when you press play.</p></div>`;
+} };
+export async function share() {
+  const url = NATIVE || EMBED ? 'https://baacha.github.io/wardi/' : location.origin + location.pathname, d = { title: 'Wardi', text: 'Wardi: prayer times, Quran, tasbih and azkar', url };
+  if (navigator.share && !EMBED) { try { await navigator.share(d); } catch {} return; }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast(url); }
+}

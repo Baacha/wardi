@@ -10,15 +10,16 @@ export const NATIVE = window.WardiNative || null;
 
 const KEY = 'wird.v1';
 const defaults = {
-  place: { name: 'Makkah', country: 'Saudi Arabia', iso: 'SA', lat: 21.427, lng: 39.826, tz: 'Asia/Riyadh', sample: true },
+  place: { name: 'Makkah', country: 'Saudi Arabia', iso: 'SA', lat: 21.427, lng: 39.826, tz: 'Asia/Riyadh', src: 'sample' },
+  auto: true, located: 0, theme: 'auto',
   method: 'auto', asr: 'Shafi', hijri: 0,
   on: false, voice: 'adhan-makkah',
   bell: { fajr: 1, dhuhr: 1, asr: 1, maghrib: 1, isha: 1 },
   iqama: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 },
   azkarOn: { m: 1, e: 1 }, azkarAfter: { m: 20, e: 20 },
   fired: {},
-  page: 1, mark: null, riwaya: 'hafs', track: 1, pos: 0, rate: 1,
-  tasbih: { set: 'after', step: 0, n: 0, custom: [], days: {} }, buzz: true,
+  page: 1, marks: [], notes: [], khatmah: null, khatmahs: 0, read: { d: '', p: [] }, days: {}, azdone: {}, riwaya: 'hafs', track: 1, pos: 0, rate: 1,
+  tasbih: { set: 'after', step: 0, n: 0, custom: [], days: {}, goal: 100 }, buzz: true,
   azkar: {}, english: true
 };
 const merge = (d, s) => {
@@ -30,7 +31,10 @@ const merge = (d, s) => {
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
 export const S = merge(defaults, saved);
-if (saved?.place && !saved.place.sample) S.place.sample = false; // a chosen place is never the sample
+if (saved?.place && !saved.place.src) S.place.src = saved.place.sample ? 'sample' : 'city';
+if (saved?.mark && !saved.marks) S.marks = [{ page: saved.mark.page, at: Date.now() }];
+delete S.mark;
+export const applyTheme = () => { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.dataset.theme = S.theme; };
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
 const cache = {};
@@ -57,6 +61,11 @@ export function openDialog(title, html) {
 export const closeDialog = () => $('#dlg').close();
 
 const P = {
+  home: '<path d="M3 11.500 12 4l9 7.500M5.500 10v10h13V10M10 20v-6h4v6"/>', menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+  settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100"/>',
+  recent: '<path d="M12 7v5l3.500 2"/><path d="M3.500 12a8.500 8.500 0 1 0 2.600-6.100L3.500 8.500M3.500 4v4.500H8"/>', note: '<path d="M14 3H5v18h14v-9M9 9h4M9 13h3M20.500 4.500l-7 7-.5 3 3-.5 7-7z"/>',
+  stats: '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>', learn: '<circle cx="12" cy="12" r="9.500"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .9-1 1.700M12 17v.2"/>',
+  about: '<circle cx="12" cy="12" r="9.500"/><path d="M12 11v6M12 7.200v.2"/>', share: '<path d="M12 15V3M8 6.500 12 3l4 3.500M6 11H4.500v10h15V11H18"/>', check: '<path d="m5 12.500 4.500 4.500L19 7"/>', bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
   prayer: '<path d="M3 21h18M5 21v-8h14v8M5 13c0-4 4-5 7-9 3 4 7 5 7 9M12 4V2M10 21v-3a2 2 0 0 1 4 0v3"/>',
   quran: '<path d="M12 6c-2-2-5-2.500-9-2.500V18c4 0 7 .5 9 2.500 2-2 5-2.500 9-2.500V3.500C17 3.500 14 4 12 6zM12 6v14.500"/>',
   tasbih: '<circle cx="12" cy="3.800" r="1.800"/><circle cx="17.500" cy="6" r="1.800"/><circle cx="19.600" cy="11" r="1.800"/><circle cx="17.500" cy="16" r="1.800"/><circle cx="6.500" cy="6" r="1.800"/><circle cx="4.400" cy="11" r="1.800"/><circle cx="6.500" cy="16" r="1.800"/><path d="M8 17.500 12 19l4-1.500M12 19v4"/>',
@@ -95,3 +104,13 @@ export const putAudio = (k, f) => tx('readwrite', s => s.put(f, k));
 export const getAudio = k => tx('readonly', s => s.get(k)).catch(() => null);
 export const audioKeys = () => tx('readonly', s => s.getAllKeys()).catch(() => []);
 export const delAudio = k => tx('readwrite', s => s.delete(k));
+
+// --- reading log: pages read each day, and progress through a khatmah ----
+export function logPages(ps) {
+  const d = today(); if (S.read.d !== d) S.read = { d, p: [] };
+  for (const p of ps) if (!S.read.p.includes(p)) S.read.p.push(p);
+  S.days[d] = S.read.p.length;
+  for (const k of Object.keys(S.days).sort().slice(0, -400)) delete S.days[k];
+  const k = S.khatmah; if (k) for (const p of [...ps].sort((a, b) => a - b)) if (p === k.done + 1) k.done = p;
+  save();
+}
