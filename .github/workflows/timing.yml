@@ -1,0 +1,32 @@
+name: Tafsir verse timing
+on:
+  push: { branches: [tafsir-timing], paths: [run.py, tx.py, .github/workflows/timing.yml] }
+permissions: { contents: write }
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix: { k: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q sherpa-onnx numpy
+          which ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
+          curl -sfL --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12.tar.bz2 | tar xj
+          python run.py 20 ${{ matrix.k }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "part-${{ matrix.k }}", path: out }
+  keep:
+    needs: listen
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: |
+          git config user.name Claude && git config user.email noreply@anthropic.com
+          git add out && git commit -qm "Transcripts for verse timing" && git push
