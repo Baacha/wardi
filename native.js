@@ -12,6 +12,5 @@ if (Capacitor.isNativePlatform()) {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => away });
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => away ? 'hidden' : 'visible' });
     App.addListener('appStateChange', ({ isActive }) => { if (away === !isActive) return; away = !isActive; document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); });
-    SystemBars.setStyle({ style: 'DARK', bar: 'StatusBar' }).catch(() => {});
   }
 }

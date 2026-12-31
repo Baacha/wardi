@@ -200,7 +200,8 @@ export function startNative() {
 }
 
 // --- view --------------------------------------------------------------
-export const hijri = d => { try { if (S.lang === 'so') { const h = hij(today()); return `${h.d} ${tr(MONTHS[h.m - 1])} ${h.y} H`; } const x = new Date(+d + S.hijri * 864e5); return new Intl.DateTimeFormat(`${S.lang === 'ar' ? 'ar' : 'en-GB'}-u-ca-islamic-umalqura-nu-latn`, { timeZone: S.place.tz, day: 'numeric', month: 'long', year: 'numeric' }).format(x); } catch { return ''; } };
+// Written from Wardi's own month names: Android's web view knows the calendar but prints "22 July 1448 BC".
+export const hijri = () => { const h = hij(today()); return `${h.d} ${tr(MONTHS[h.m - 1])} ${h.y} ${{ ar: 'هـ', so: 'H' }[S.lang] || 'AH'}`; };
 let T;
 function sky() { // the sun's height through the day, with the five prayers on it
   const w = 720, h = 210, tz = S.place.tz, noon = minutesIn(T.dhuhr, tz), x = m => m / 1440 * w;

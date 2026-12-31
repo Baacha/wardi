@@ -12559,8 +12559,6 @@
         away = !isActive;
         document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
       });
-      SystemBars.setStyle({ style: "DARK", bar: "StatusBar" }).catch(() => {
-      });
     }
   }
 })();

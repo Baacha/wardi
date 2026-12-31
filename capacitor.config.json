@@ -20,6 +20,6 @@
     "errorPath": "update.html"
   },
   "android": {
-    "minWebViewVersion": 111
+    "minWebViewVersion": 123
   }
 }
