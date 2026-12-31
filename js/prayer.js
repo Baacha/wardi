@@ -1,4 +1,4 @@
-import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, ymd, minutesIn, clock, addDay, today, getAudio, loc } from './core.js';
+import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, ymd, minutesIn, clock, addDay, today, getAudio, loc, SILENCE } from './core.js';
 import { hij, fastStart, MONTHS } from './hijri.js';
 import { tr } from './i18n.js';
 
@@ -73,7 +73,8 @@ function chime() {
 }
 export const rearm = () => { if ($("#alarm").hidden) unlock(); };
 async function unlock() { // Browsers only let sound start later if it was first started by a tap.
-  for (const a of [azan, iq]) { a.src = 'audio/adhan-makkah.mp3'; a.muted = true; try { await a.play(); } catch {} a.pause(); a.muted = false; }
+  // The azan itself is never loaded here: a phone can let a muted or paused file be heard when the app is reopened.
+  for (const a of [azan, iq]) { a.src = SILENCE; a.play().catch(() => {}); }
   try { ctx ??= new (window.AudioContext || webkitAudioContext)(); await ctx.resume(); } catch {}
 }
 async function notify(title, body, tag) {
@@ -85,10 +86,11 @@ async function notify(title, body, tag) {
     r ? r.showNotification(title, { body, tag, icon: 'icons/wardi-192.png', vibrate: [300, 150, 300] }) : new Notification(title, { body, tag });
   } catch {}
 }
-const stopSound = () => { for (const a of [azan, iq]) a.pause(); };
+const stopSound = () => { for (const a of [azan, iq]) { a.pause(); if (a.getAttribute('src') !== SILENCE) a.src = SILENCE; } }; // nothing is left for the phone to resume
+azan.onended = iq.onended = e => { if (e.target.getAttribute('src') !== SILENCE) e.target.src = SILENCE; };
 
 async function playAlarm(a, src) {
-  stopSound(); onQuiet(); a.src = src; a.currentTime = 0;
+  stopSound(); onQuiet(); a.src = src;
   try { await a.play(); return true; } catch { return false; }
 }
 const AZAN = fajr => [['اللَّهُ أَكْبَرُ', 4, 'Allah is the greatest'], ['أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ', 2, 'I bear witness that there is no god but Allah'], ['أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ', 2, 'I bear witness that Muhammad is the Messenger of Allah'], ['حَيَّ عَلَى الصَّلَاةِ', 2, 'Come to prayer'], ['حَيَّ عَلَى الْفَلَاحِ', 2, 'Come to success'], ...(fajr ? [['الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ', 2, 'Prayer is better than sleep']] : []), ['اللَّهُ أَكْبَرُ', 2, 'Allah is the greatest'], ['لَا إِلَهَ إِلَّا اللَّهُ', 1, 'There is no god but Allah']];
@@ -101,22 +103,33 @@ export async function ring(kind, k, preview) {
     <p class="anote">${isAzan ? (S.iqama[k] ? `Iqama ${S.iqama[k]} minutes after the azan` : 'It is time to pray') : 'Stand for prayer'}</p>
     ${callHtml(isAzan ? AZAN(k === 'fajr') : IQAMA(S.asr === 'Hanafi'))}
     <div class="abtn"><button class="primary" id="al-play" hidden>Play sound</button><button id="al-stop">${isAzan ? 'Stop azan' : 'Close'}</button></div></div>`;
-  el.hidden = false; $('#al-stop').focus();
-  const close = () => { stopSound(); el.hidden = true; };
+  el.hidden = false; $('#al-stop').focus(); rang = preview ? 0 : Date.now();
+  const close = () => { rang = 0; stopSound(); el.hidden = true; };
   $('#al-stop').onclick = close;
   if (!preview) notify(isAzan ? `${en}: time to pray` : `${en}: iqama`, S.place.name, `${kind}-${k}`);
   const src = await srcFor(kind, k === 'fajr'), a = isAzan ? azan : iq;
-  if (!src) { chime(); return; }
+  if (el.hidden) return; if (!src) { chime(); return; }
   const go = async () => { const ok = await playAlarm(a, src); const b = $('#al-play'); if (b) b.hidden = ok; };
   $('#al-play').onclick = go; go();
 }
+// The azan sounds only at its own minute. If the phone was asleep or Wardi was in the background when the
+// time came, reopening shows a quiet line instead of a late azan.
+let rang = 0;
+const LATE = { azan: '{0} came in at {1}', iqama: '{0} iqama was at {1}' };
+function missed(e) { const n = nameOf(e.k); if (n && S.on) toast(LATE[e.kind].replace('{0}', n[1]).replace('{1}', clock(new Date(e.at), S.place.tz))); else if (!n && e.kind === 'azkar') onAzkar(e.k, true); }
+function back() { // a sound the phone held back while Wardi was away must not begin now
+  if (document.hidden || NATIVE) return; const a = [azan, iq].find(x => x.getAttribute('src') && x.getAttribute('src') !== SILENCE);
+  if (rang && Date.now() - rang > 2e4 && !(a && !a.paused && a.currentTime > 5)) $('#al-stop')?.click();
+}
+document.addEventListener('visibilitychange', back); addEventListener('pageshow', back);
 export function tick() {
   const now = Date.now(), day = today();
   const key = day + JSON.stringify([S.place.lat, S.place.lng, S.method, S.asr, S.bell, S.iqama, S.azkarOn, S.azkarAfter, S.white, S.hijri, S.rem]);
   // Yesterday is included because Isha's iqama can fall after midnight.
   if (key !== evKey) { evKey = key; evs = [...eventsFor(addDay(day, -1)), ...eventsFor(day)]; }
-  for (const e of evs) if (e.at <= now && now - e.at < 18e4 && e.at >= started && !S.fired[e.id]) {
+  for (const e of evs) if (e.at <= now && now - e.at < 9e5 && e.at >= started && !S.fired[e.id]) {
     S.fired[e.id] = 1; for (const id in S.fired) if (id < addDay(day, -3)) delete S.fired[id]; save();
+    if (now - e.at > (document.hidden ? 9e4 : 2e4)) { missed(e); continue; }
     if (e.kind === 'azkar') { onAzkar(e.k); notify(AZ[e.k], 'A few minutes of remembrance', 'azkar'); if (S.on) chime(); }
     else if (e.kind === 'rem') { toast(REM[e.k][0]); notify(REM[e.k][0], REM[e.k][1], e.k); if (S.on) chime(); }
     else if (e.kind === 'fast') { toast(FAST[0]); notify(...FAST, 'fast'); if (S.on) chime(); }

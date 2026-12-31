@@ -1,6 +1,6 @@
 # Wardi
 
-Prayer times with azan and iqama, tasbih, morning and evening azkar, qibla, and the 604-page Madinah Mushaf with Sheikh Abdur-Rasheed Sufi's recitation. Plain HTML, CSS and JavaScript with no build step.
+Prayer times with azan and iqama, tasbih, morning and evening azkar, qibla, and the 604-page Madinah Mushaf with seven qaris and Somali tafsir. Plain HTML, CSS and JavaScript with no build step.
 
 ## Run it
 `python3 -m http.server 8000` in this folder, then open http://localhost:8000.
