@@ -1,7 +1,8 @@
 // Opening page: today's date and place, next prayer, dhikr of the day, and the way in to everything else.
-import { $, S, esc, icon, load, today } from './core.js';
-import { cue, hijri, placeDialog } from './prayer.js';
+import { $, S, esc, icon, load, today, addDay } from './core.js';
+import { cue, hijri, placeDialog, timesFor } from './prayer.js';
 import { clock } from './core.js';
+import { hij, next, gap, fastStart, MONTHS } from './hijri.js';
 import { current } from './azkar.js';
 const DAILY = ['z21', 'z33', 'z30', 'z26', 'z31', 'z32', 'z28', 'z29', 'z19', 'z20'];
 const PIC = {
@@ -10,16 +11,32 @@ const PIC = {
   tasbih: '<g fill="#1c7a48"><circle cx="36" cy="6" r="4.500"/><circle cx="47" cy="9" r="4.500"/><circle cx="54" cy="18" r="4.500"/><circle cx="54" cy="29" r="4.500"/><circle cx="18" cy="18" r="4.500"/><circle cx="25" cy="9" r="4.500"/><circle cx="18" cy="29" r="4.500"/></g><g fill="#d8ab45"><circle cx="47" cy="37" r="4.500"/><circle cx="25" cy="37" r="4.500"/><circle cx="36" cy="40" r="5"/></g><path d="M36 45v7M32 45l-3 7M40 45l3 7" stroke="#d8ab45" stroke-width="2.500"/>',
   azkar: '<circle cx="24" cy="24" r="10" fill="#d8ab45"/><path d="M24 6v4M24 38v4M6 24h4M38 24h2M11 11l3 3M11 37l3-3M37 11l-3 3" stroke="#d8ab45" stroke-width="3"/><path d="M62 38A17 17 0 0 1 48 11a17 17 0 1 0 19 23 17 17 0 0 1-5 4z" fill="#1c7a48"/>'
 };
+PIC.calendar = '<rect x="10" y="8" width="44" height="40" rx="5" fill="#fffdf4" stroke="#1c7a48" stroke-width="3"/><path d="M10 13a5 5 0 0 1 5-5h34a5 5 0 0 1 5 5v7H10z" fill="#1c7a48"/><path d="M22 4v8M42 4v8" stroke="#d8ab45" stroke-width="3.500"/><path d="M38 41a9 9 0 1 1 0-15 7.500 7.500 0 1 0 0 15z" fill="#d8ab45"/>';
+PIC.sleep = '<path d="M44 34A17 17 0 0 1 26 8a18 18 0 1 0 20 25z" fill="#1c7a48"/><path d="m52 8 2 5 5 2-5 2-2 5-2-5-5-2 5-2zM62 26l1.500 3.500L67 31l-3.500 1.500L62 36l-1.500-3.500L57 31l3.500-1.500z" fill="#d8ab45"/>';
+// Greetings, countdown and fasting reminders, each only on the days it is due.
+export function due(now) {
+  const d = today(), t = timesFor(d), late = now >= t.maghrib, h = hij(d), n = late ? hij(addDay(d, 1)) : h, L = [], at = x => clock(x, S.place.tz); // the Islamic day begins at Maghrib
+  const eid = n.m === 10 && n.d <= 3 ? 'Eid al-Fitr' : n.m === 12 && n.d >= 10 && n.d <= 13 ? 'Eid al-Adha' : '';
+  if (eid) L.push(['fest', 'عيد مبارك', 'Eid Mubarak', `${eid}. Taqabbal Allahu minna wa minkum.`]);
+  else if (n.m === 9) L.push(['fest', 'رمضان مبارك', 'Ramadan Mubarak', h.m !== 9 ? 'The first fast is tomorrow, in sha Allah.' : late ? `Day ${h.d} is complete. Suhoor ends at Fajr, ${at(timesFor(addDay(d, 1)).fajr)}.` : now < t.fajr ? `Day ${h.d}. Suhoor ends at Fajr, ${at(t.fajr)}.` : `Day ${h.d}. Iftar at Maghrib, ${at(t.maghrib)}.`]);
+  const f = fastStart(h), list = `${f === 14 ? '14 and 15' : '13, 14 and 15'} ${MONTHS[h.m - 1]}`;
+  if (f && h.d === f - 1) L.push(['fast', '', 'Ayyam al-Bid begins tomorrow', `Recommended fasts on ${list}.`]);
+  else if (f && h.d >= f && h.d <= 15 && !(late && h.d === 15)) L.push(['fast', '', late ? 'Ayyam al-Bid continues tomorrow' : 'Today is one of Ayyam al-Bid', late ? `The next fast is ${h.d + 1} ${MONTHS[h.m - 1]}.` : `A recommended fast. Iftar at Maghrib, ${at(t.maghrib)}.`]);
+  if (h.m !== 9 && n.m !== 9 && !eid) { const r = next(9, 1, d); if (r) L.push(['count', gap(d, r), gap(d, r) === 1 ? 'day to Ramadan' : 'days to Ramadan', `Expected ${new Date(r + 'T12:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`]); }
+  return L;
+}
+export const greeting = now => { const t = timesFor(today()); return now >= t.fajr && now < t.dhuhr ? 'Good morning' : now >= t.dhuhr && now < t.maghrib ? 'Good afternoon' : 'Good evening'; };
 const pic = k => `<svg class="pic" viewBox="0 0 74 54" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PIC[k]}</svg>`;
 export async function render() {
   const v = $('#v-home'), now = new Date(), tz = S.place.tz, c = cue(now), d = today(), k = S.khatmah, az = current();
   const from = { gps: 'Your location', zone: 'From your time zone', sample: 'Example location', city: 'Chosen city' }[S.place.src] || '';
   const part = o => now.toLocaleDateString('en-GB', { timeZone: tz, ...o });
   v.innerHTML = `<div class="hh"><div class="wrap"><button class="icon" data-menu aria-label="Menu">${icon('menu')}</button>
-      <p class="wd">${part({ weekday: 'long' })}</p><h1>${hijri(now)}</h1><p class="gd">${part({ day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      <p class="wd">${greeting(now)}</p><h1>${hijri(now)}</h1><p class="gd">${part({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       <button class="ghost loc" id="h-place" aria-label="Change location, now ${esc(S.place.name)}">${icon('pin')}<span>${esc(S.place.name)}${S.place.country && S.place.country !== S.place.name ? `, ${esc(S.place.country)}` : ''}</span></button></div></div>
   <div class="wrap home">
     <a class="nx" href="#prayer"><div><p id="h-l">${c.label}</p><b id="h-n">${c.en}</b><small class="num" id="h-c">${c.left}</small></div><div class="r"><time class="num" id="h-t">${clock(c.at, tz)}</time><small>${from}</small></div></a>
+    ${due(now).map(([c, a, b, p]) => `<a class="due ${c}" href="#calendar">${c === 'fast' ? icon('moon') : `<span class="${c === 'count' ? 'num' : 'ar'}"${c === 'fest' ? ' lang="ar"' : ''}>${a}</span>`}<div><b>${b}</b><small>${p}</small></div></a>`).join('')}
     <section class="dh" id="h-d"><h2>Dhikr of the day</h2><p class="ar">…</p></section>
     <a class="qc" href="#quran"><img src="icons/wardi-192.png" alt=""><span><b>Quran</b><small id="h-q">Read and listen, page ${S.page}</small></span>${icon('right')}</a>
     <h2 class="ex">Explore</h2>
@@ -27,7 +44,9 @@ export async function render() {
       <a href="#khatmah">${pic('khatmah')}<b>Khatmah</b>${k ? `<small>Page ${k.done} of 604</small><div class="pbar"><i style="width:${k.done / 6.04}%"></i></div>` : '<small>Complete the Quran at your own pace</small>'}</a>
       <a href="#prayer">${pic('prayer')}<b>Prayer times and qibla</b><small>Azan, iqama and direction</small></a>
       <a href="#tasbih">${pic('tasbih')}<b>Tasbih</b><small>${S.tasbih.days[d] ? `${S.tasbih.days[d]} counted today` : 'Count your dhikr'}</small></a>
-      <a href="#azkar">${pic('azkar')}<b>${az === 'm' ? 'Morning azkar' : 'Evening azkar'}</b><small>${S.azdone[d]?.[az] ? 'Complete for today' : 'From Hisn al-Muslim'}</small></a>
+      <a href="#azkar/${az}">${pic('azkar')}<b>${az === 'm' ? 'Morning azkar' : 'Evening azkar'}</b><small>${S.azdone[d]?.[az] ? 'Complete for today' : 'From Hisn al-Muslim'}</small></a>
+      <a href="#azkar/s">${pic('sleep')}<b>Before sleep</b><small>${S.azdone[d]?.s ? 'Complete for today' : 'Azkar for bedtime'}</small></a>
+      <a href="#calendar">${pic('calendar')}<b>Islamic calendar</b><small>Months, fasts and Eid</small></a>
     </div></div>`;
   $('#h-place').onclick = placeDialog;
   try {
@@ -41,5 +60,5 @@ let was = '';
 export function live() { // once a second while the page is open
   if (!$('#h-c')) return; const c = cue(new Date());
   $('#h-c').textContent = c.left; $('#h-n').textContent = c.en; $('#h-l').textContent = c.label;
-  const key = c.k + +c.at; if (key !== was) { was = key; $('#h-t').textContent = clock(c.at, S.place.tz); }
+  const key = c.k + +c.at + today() + greeting(new Date()); if (was && key !== was) { was = key; render(); } was = key;
 }
