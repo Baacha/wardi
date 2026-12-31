@@ -4,7 +4,7 @@ import { hij, MONTHS } from './hijri.js';
 import { LANGS } from './i18n.js';
 import { setup, setLang } from './setup.js';
 import { PRAYERS, METHODS, methodName, toggleAzan, preview, exportIcs, placeDialog, locate, render as drawPrayer } from './prayer.js';
-import { RIWAYAT, setRate, setRiwaya, saveMushaf } from './quran.js';
+import { RIWAYAT, QARI, TAFSIR, setRate, setRiwaya, setQari, setSheikh, saveMushaf } from './quran.js';
 import { SETS, add, bell } from './tasbih.js';
 const open = new Set();
 const sel = (id, v, o) => `<select id="${id}">${o.map(([a, b]) => `<option value="${a}"${String(a) === String(v) ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
@@ -46,7 +46,8 @@ export async function render(arg) {
     ${num('s-tg', t.goal, '<span>Count to<small>For a single dhikr. 0 for no limit.</small></span>', 100000, '')}<h3>At 33, 66, 99, 100 and 1,000</h3>${chk('s-ms', t.ms, 'Play a bell')}${navigator.audioSession && !NATIVE ? chk('s-loud', t.loud, 'Even when the phone is on silent', 'Leave this off if you count in the mosque.') : ''}${CAN_BUZZ ? chk('s-mv', t.mv, 'Vibrate when a dhikr is complete', SWITCH ? 'If you feel nothing, turn on System Haptics in iPhone Settings, Sounds & Haptics.' : '').replace('type="checkbox"', 'type="checkbox" switch') + chk('s-buzz', S.buzz, 'Also vibrate on each count') : ''}<div class="row"><button id="s-bell">${icon('play')}Hear the bell</button></div>
     <h3>Your own dhikr</h3>${t.custom.map((c, i) => `<div class="line"><span class="ar" dir="auto" data-raw>${esc(c[0])}</span><button data-dc="${i}">Delete</button></div>`).join('') || '<p class="fine">None added yet.</p>'}
     <div class="row"><button id="s-ta">Add your own</button><button id="s-tz">Clear today’s count (${t.days[today()] || 0})</button></div>`)}
-  ${grp('quran', 'quran', 'Quran', `${RIWAYAT[S.riwaya][0]}, ${S.rate}× speed`, `<label for="s-r">Riwayah of Sheikh Abdur-Rasheed Sufi</label>${sel('s-r', S.riwaya, Object.entries(RIWAYAT).map(([k, x]) => [k, x[0]]))}<p class="fine">The Mushaf pages are in Hafs. In another riwayah some words will sound different from the page.</p>
+  ${grp('quran', 'quran', 'Quran', QARI[S.qari][0], `<label for="s-q">Default qari</label>${sel('s-q', S.qari, Object.entries(QARI).map(([k, x]) => [k, x[0]]))}${S.qari === 'sufi' ? `<label for="s-r">Riwayah of Sheikh Abdur-Rasheed Sufi</label>${sel('s-r', S.riwaya, Object.entries(RIWAYAT).map(([k, x]) => [k, x[0]]))}<p class="fine">The Mushaf pages are in Hafs. In another riwayah some words will sound different from the page.</p>` : ''}
+    <label for="s-tf">Default sheikh for Somali tafsir</label>${sel('s-tf', S.sheikh, Object.entries(TAFSIR))}
     <label for="s-sp">Speed</label>${sel('s-sp', S.rate, [.75, 1, 1.25, 1.5].map(x => [x, x + '×']))}${EMBED || NATIVE ? '' : '<button class="wide" id="s-off">Save the whole Mushaf for offline reading (37 MB)</button>'}`)}
   </div>`;
   $$('.grp', v).forEach(g => g.ontoggle = () => g.open ? open.add(g.dataset.g) : open.delete(g.dataset.g));
@@ -68,6 +69,7 @@ export async function render(arg) {
     const x = e.target, id = x.id, max = +x.max || 180, n = Math.min(max, Math.max(0, parseInt(x.value) || 0));
     if (x.dataset.rec) { const f = x.files[0]; if (!f) return; try { await putAudio(x.dataset.rec, f); if (x.dataset.rec === 'azan') S.voice = 'own'; toast('Recording saved on this device'); } catch { toast('That file couldn’t be saved'); } return again(); }
     if (id === 's-auto') { S.auto = x.checked; save(); if (S.auto) locate(); return; }
+    if (id === 's-q') { setQari(x.value); return render(); } if (id === 's-tf') { setSheikh(x.value); return render(); }
     if (id === 's-r') { setRiwaya(x.value); return render(); } if (id === 's-sp') { setRate(+x.value); return render(); }
     if (id.startsWith('r-')) { const k = id.slice(2); S.rem[k] = x.type === 'checkbox' ? +x.checked : x.classList.contains('hm') ? toHm(x.value) || (toast('Type the time as 24 hours, for example 21:30.'), S.rem[k]) : (x.value = n); save(); drawPrayer(); if (x.type !== 'number') render(); return; }
     if (id === 's-m') S.method = x.value; else if (id === 's-a') S.asr = x.value; else if (id === 's-h') S.hijri = +x.value; else if (id === 's-v') S.voice = x.value;

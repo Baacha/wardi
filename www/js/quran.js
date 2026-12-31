@@ -1,10 +1,20 @@
-import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, putAudio, getAudio, audioKeys, logPages } from './core.js';
-const HOST = 'https://cdn.mp3quran.net/audio/abdulrasheed-sufi/';
+import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, putAudio, getAudio, audioKeys, logPages, SILENCE } from './core.js';
+import { tr } from './i18n.js';
+const HOST = 'https://cdn.mp3quran.net/audio/';
 export const RIWAYAT = { hafs: ['Hafs ‘an ‘Asim', 'r3'], khalaf: ['Khalaf ‘an Hamzah', 'r1'], soosi: ['As-Susi ‘an Abi ‘Amr', 'r2'] };
-const url = (n = S.track) => `${HOST}${RIWAYAT[S.riwaya][1]}/${String(n).padStart(3, '0')}.mp3`;
+export const QARI = {
+  sufi: ['Sheikh Abdur-Rasheed Sufi', 'abdulrasheed-sufi'], maher: ['Sheikh Maher Al-Muaiqly', 'maher-muaiqly'], sudais: ['Sheikh Abdurrahman As-Sudais', 'abdulrahman-sudais'],
+  afasy: ['Sheikh Mishary Alafasy', 'mishary-alafasy'], matrood: ['Sheikh Abdullah Al-Matrood', 'abdullah-matrood'], haneef: ['Sheikh Abdulwadood Haneef', 'abdulwadood-haneef'], basfar: ['Sheikh Abdullah Basfar', 'abdullah-basfar']
+};
+export const TAFSIR = { dirir: 'Sheikh Mohamed Omar Dirir', faruq: 'Sheikh Omar Faruq' };
+if (!QARI[S.qari]) S.qari = 'sufi'; if (!TAFSIR[S.sheikh]) S.sheikh = 'dirir';
+// The bar plays one of two things: a surah by the chosen qari, or a lesson of Somali tafsir.
+const taf = () => S.kind === 'tafsir', set = () => S.qari === 'sufi' ? `sufi-${S.riwaya}` : S.qari;
+const who = () => taf() ? TAFSIR[S.sheikh] : QARI[S.qari][0];
+const url = (n = S.track) => taf() ? TAF[S.sheikh].base + encodeURIComponent(TAF[S.sheikh].l[S.lesson][0]) : `${HOST}${QARI[S.qari][1]}/${S.qari === 'sufi' ? RIWAYAT[S.riwaya][1] : 'r1'}/${String(n).padStart(3, '0')}.mp3`;
 // Surahs the person has loaded from their own files, kept on this device.
-const own = new Set(), key = (n = S.track) => `sufi-${S.riwaya}-${n}`;
-let blobUrl = null, loaded = '';
+const own = new Set(), key = (n = S.track) => taf() ? `taf-${S.sheikh}-${S.lesson}` : `${set()}-${n}`;
+let blobUrl = null, loaded = '', TAF = null, tim = null, timKey = '';
 const canPlay = () => !EMBED || own.has(key());
 let M, SUR, JUZ, built = false, fonts = {};
 const au = new Audio(); au.preload = 'none';
@@ -36,21 +46,51 @@ async function draw() {
   $('#q-mark').setAttribute('aria-pressed', marked());
   hl(sel); clearTimeout(dwell); dwell = setTimeout(() => { if (!$('#v-quran').hidden && document.visibilityState === 'visible') logPages(ps.filter(p => p < 605)); }, 12000); const n = Math.min(604, ps.at(-1) + 1); font(M[n - 1].at(-1)[0][2]).catch(() => {});
 }
-function fit() { // one size for the whole page, set by its widest line
+const reading = () => document.body.classList.contains('qread');
+function fit() { // one size for the whole page, set by its widest line; when reading, the page also fills the screen exactly
+  const bk = $('#q-book'), cs = getComputedStyle(bk), full = reading() && innerHeight > 520 ? bk.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) : 0;
   for (const pg of $$('.mpage')) {
     const ml = $('.ml', pg); ml.style.fontSize = '20px';
     const w = Math.max(...$$('.l:not(.hd):not(.bs)>span', ml).map(x => x.getBoundingClientRect().width));
-    ml.style.fontSize = 20 * ml.clientWidth / w * .995 + 'px';
+    let em = 20 * ml.clientWidth / w * .995;
     for (const s of $$('.hd>span', ml)) { s.style.fontSize = ''; s.style.fontSize = '1.35em'; }
-    const room = (innerHeight - 288) / 15, em = parseFloat(ml.style.fontSize);
-    ml.style.setProperty('--lh', +pg.dataset.p < 3 ? '2.2em' : Math.min(2.1, Math.max(1.68, room / em)) + 'em');
+    const ps = getComputedStyle(pg), room = full ? (full - $('header', pg).offsetHeight - $('footer', pg).offsetHeight - parseFloat(ps.paddingTop) - parseFloat(ps.paddingBottom) - 14) / 15 : (innerHeight - 288) / 15;
+    if (full) em = Math.min(em, room / 1.62);
+    ml.style.fontSize = em + 'px';
+    ml.style.setProperty('--lh', +pg.dataset.p < 3 ? '2.2em' : Math.min(full ? 2.5 : 2.1, Math.max(full ? 1.6 : 1.68, room / em)) + 'em');
   }
 }
-export function go(p) { p = Math.min(604, Math.max(1, Math.round(p) || 1)); S.page = p; sel = null; save(); draw(); }
+// Reading: only the page. Listening: the bars come back.
+function mode(read) {
+  if (!built || reading() === read) return; document.body.classList.toggle('qread', read); menu(); fit(); if (!read) seen(); else scrollTo(0, 0);
+}
+export function go(p) { p = Math.min(604, Math.max(1, Math.round(p) || 1)); S.page = p; sel = null; menu(); save(); if (!live()) mode(true); draw(); }
 const step = d => go(right(S.page) + d * (spread() ? 2 : 1));
 
-let sel = null;
-function hl(v) { sel = v; const q = $('#q-sel'); if (q) { q.hidden = !v; if (v) $('b', q).textContent = `${SUR[v.split(':')[0] - 1][0]} ${v.split(':')[1]}`; } $$('.mpage [data-v]').forEach(e => e.classList.toggle('sel', e.dataset.v === v)); }
+let sel = null, now = null;
+const live = () => !!loaded && !!au.getAttribute('src') && !au.paused;
+function hl(v) { sel = v; paint(); }
+function paint() { $$('.mpage [data-v]').forEach(e => { e.classList.toggle('sel', e.dataset.v === sel); e.classList.toggle('reciting', e.dataset.v === now && !reading()); }); }
+function seen() { // keep the verse being recited clear of the bars
+  const e = now && !reading() ? $$(`.mpage [data-v="${now}"]`) : []; if (!e.length) return; const b = { top: e[0].getBoundingClientRect().top, bottom: e.at(-1).getBoundingClientRect().bottom }, top = $('.qbar').offsetHeight + 8, end = $('#q-audio').getBoundingClientRect().top - 8;
+  if (b.top < top || b.bottom > end) scrollBy({ top: b.bottom - b.top > end - top ? b.top - top : (b.top + b.bottom - top - end) / 2, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+}
+const label = v => { const [a, n] = v.split(':'); return `${SUR[a - 1][0]} ${n}`; };
+function menu(v, x, y) { // the small menu on a verse
+  const m = $('#q-menu'); if (!m) return; if (!v) { m.hidden = true; if (sel) hl(null); return; }
+  hl(v); m.innerHTML = `<b>${esc(label(v))}</b><button data-a="play">${icon('play')}<span>Play<small>${esc(QARI[S.qari][0])}</small></span></button><button data-a="taf">${icon('quran')}<span>Tafsir in Somali<small>${esc(TAFSIR[S.sheikh])}</small></span></button><button data-a="note">${icon('note')}<span>Add a note</span></button><button data-a="mark">${icon('mark')}<span>${marked() ? 'Remove bookmark' : 'Bookmark this page'}</span></button>`;
+  m.hidden = false; const w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)) + 'px';
+  m.style.top = Math.max(8, y + 26 + h < innerHeight - 8 ? y + 26 : y - h - 26) + 'px';
+  $('button', m).focus({ preventScroll: true });
+}
+const mark = () => { const on = marked(); S.marks = on ? S.marks.filter(m => m.page !== S.page) : [{ page: S.page, at: Date.now() }, ...S.marks]; save(); $('#q-mark').setAttribute('aria-pressed', !on); toast(on ? 'Bookmark removed' : `Page ${S.page} bookmarked`); };
+function act(a) {
+  const v = sel, [s, n] = v.split(':').map(Number); menu();
+  if (a === 'play') { S.kind = 'quran'; play(s, n); }
+  else if (a === 'taf') playTafsir(s, n);
+  else if (a === 'mark') mark();
+  else location.hash = `notes/${S.page}/${v}`;
+}
 
 function index() {
   const d = openDialog('Open the Mushaf', `<div class="row jump"><label for="j-p">Page<input id="j-p" type="number" inputmode="numeric" min="1" max="604" value="${S.page}"></label><label for="j-j">Juz<select id="j-j">${JUZ.map((_, i) => `<option${i + 1 === juzOf(S.page) ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label><a class="btn" href="#index" data-close>${icon('mark')}Bookmarks</a></div>
@@ -61,44 +101,111 @@ function index() {
   $('#j-p').onchange = e => { closeDialog(); go(e.target.value); }; $('#j-j').onchange = e => { closeDialog(); go(JUZ[e.target.selectedIndex]); };
 }
 
-// --- Sheikh Abdur-Rasheed Sufi ----------------------------------------
-const mm = s => Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–:––';
+// --- recitation and tafsir -------------------------------------------
+const mm = s => Number.isFinite(s) ? `${s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–:––';
+const pos = () => taf() ? S.tpos : S.pos, setPos = x => { taf() ? S.tpos = x : S.pos = x; };
 export const pause = () => au.pause();
-async function play(n, at = 0) {
-  if (n) { S.track = n; S.pos = at; }
-  save(); const k = key(), mine = own.has(k) ? await getAudio(k) : null;
+const loadTafsir = async () => TAF ??= await load('tafsir');
+// Where each verse of the surah starts, in seconds; the last value is where the surah ends.
+async function timing() {
+  const k = `${set()}-${S.track}`; if (timKey === k) return tim; let t = null;
+  try { const d = (await load('t-' + set()))[S.track - 1]; let x = 0; t = d ? d.map(v => (x += v) / 10) : null; } catch { return null; }
+  timKey = k; return tim = t;
+}
+let run = 0, primed = false;
+// Fetched ahead, so that sound starts within the tap itself.
+const ready = () => { load('t-' + set()).catch(() => {}); loadTafsir().catch(() => {}); };
+async function play(n, ayah = 0) { // n: another surah; ayah: start from this verse
+  const my = ++run; au.pause(); now = null; loaded = '';
+  if (!primed) { primed = true; au.src = SILENCE; au.play().catch(() => {}); } // iPhone ties sound to the tap, even if a list is still loading
+  if (n) { S.kind = 'quran'; S.track = n; S.pos = 0; }
+  const wait = []; if (taf()) wait.push(loadTafsir()); else wait.push(timing()); // iPhone still counts this as part of the tap
+  let t; try { [t] = await Promise.all(wait); } catch { return fail(); }
+  if (my !== run) return;
+  if (ayah > 1) { if (t) S.pos = t[ayah - 1]; else toast('This recording can’t start from a verse, so it plays from the start of the surah'); }
+  save(); mode(false); const k = key(), mine = own.has(k) ? await getAudio(k) : null; if (my !== run) return;
   if (!mine && EMBED) return bar();
   if (blobUrl) URL.revokeObjectURL(blobUrl); blobUrl = mine ? URL.createObjectURL(mine) : null;
   loaded = k; au.src = blobUrl || url(); au.playbackRate = S.rate; bar();
-  const from = S.pos; if (from > 3) au.addEventListener('loadedmetadata', () => { au.currentTime = from; }, { once: true });
-  try { await au.play(); } catch (e) { if (e.name !== 'AbortError') fail(); }
-  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: `Surah ${SUR[S.track - 1][0]}`, artist: 'Sheikh Abdur-Rasheed Sufi', album: RIWAYAT[S.riwaya][0], artwork: [{ src: 'icons/wardi-512.png', sizes: '512x512', type: 'image/png' }] });
+  const from = pos(); if (from > .5) {
+    const seek = () => { if (my === run && Math.abs(au.currentTime - from) > 1.5) au.currentTime = from; };
+    au.addEventListener('loadedmetadata', seek, { once: true }); au.addEventListener('playing', seek, { once: true }); // some iPhones drop the first one
+  }
+  try { await au.play(); } catch (e) { if (e.name !== 'AbortError' && my === run) fail(); }
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: title(), artist: who(), album: taf() ? 'Tafsir' : S.qari === 'sufi' ? RIWAYAT[S.riwaya][0] : RIWAYAT.hafs[0], artwork: [{ src: 'icons/wardi-512.png', sizes: '512x512', type: 'image/png' }] });
 }
-const fail = () => { const m = $('#a-t'); if (m) m.textContent = navigator.onLine ? 'The recitation didn’t load. Try again in a moment.' : 'You’re offline. The recitation needs a connection.'; };
+// Tafsir comes in lessons of about an hour. Each one runs up to the verse before the next begins.
+const lessonOf = (s, n) => { const l = TAF[S.sheikh].l; let i = 0; l.forEach((x, k) => { if (x[1] && x[1] * 1000 + x[2] <= s * 1000 + n) i = k; }); return i; };
+function span(i) {
+  const l = TAF[S.sheikh].l, a = l[i], b = l[i + 1]; if (!a[1]) return 'Closing lesson';
+  let [s, n] = b?.[1] ? [b[1], b[2] - 1] : [114, 6]; if (!n) n = SUR[--s - 1][3];
+  return a[1] === s ? `${tr(SUR[s - 1][0])} ${a[2]}–${n}` : `${tr(SUR[a[1] - 1][0])} ${a[2]} – ${tr(SUR[s - 1][0])} ${n}`;
+}
+async function playTafsir(s, n) {
+  S.kind = 'tafsir'; au.pause(); try { await loadTafsir(); } catch { return toast('The tafsir list didn’t load. Check your connection.'); }
+  const i = lessonOf(s, n); if (i !== S.lesson || !(S.tpos > 3)) { S.lesson = i; S.tpos = 0; } play();
+}
+const title = () => taf() ? (TAF ? span(S.lesson) : 'Tafsir') : `Surah ${SUR[S.track - 1][0]}`;
+const fail = () => { const m = $('#a-t'); if (m) m.textContent = navigator.onLine ? 'It didn’t load. Try again in a moment.' : 'You’re offline. Listening needs a connection.'; };
+async function kind(k) { // Quran or tafsir in the bar
+  if (S.kind === k) return; au.pause(); au.removeAttribute('src'); now = null; paint(); S.kind = k;
+  if (k === 'tafsir') { try { await loadTafsir(); } catch { S.kind = 'quran'; return toast('The tafsir list didn’t load. Check your connection.'); } const v = $('.mpage [data-v]')?.dataset.v.split(':').map(Number); if (v && !(S.tpos > 3)) { S.lesson = lessonOf(...v); } }
+  else if (!(S.pos > 3)) S.track = firstOn(S.page) + 1;
+  save(); bar();
+}
 function bar() {
-  const b = $('#q-audio'); if (!b) return; const s = SUR[S.track - 1];
-  b.innerHTML = `<div class="ab1">${!canPlay() ? `<a class="btn primary" href="${url()}" target="_blank" rel="noopener">Listen</a>` : `<button class="primary icon" id="a-play" aria-label="Play">${icon('play')}</button>`}<button id="a-s" class="aname"><span><b>${esc(s[0])}</b><small>Sheikh Abdur-Rasheed Sufi</small></span></button><button class="icon" id="a-prev" aria-label="Previous surah">${icon('prev')}</button><button class="icon" id="a-next" aria-label="Next surah">${icon('next')}</button></div>
-    ${!canPlay() ? '' : `<div class="ab2"><input type="range" id="a-r" min="0" max="1000" value="0" aria-label="Position"><span class="num" id="a-t">${S.pos > 3 ? `Resume at ${mm(S.pos)}` : ''}</span></div>`}`;
+  const b = $('#q-audio'); if (!b) return; if (taf() && !TAF) { loadTafsir().then(bar, () => { S.kind = 'quran'; bar(); }); return; }
+  b.innerHTML = `<div class="seg" role="group" aria-label="What to hear"><button data-k="quran" aria-pressed="${!taf()}">Recitation</button><button data-k="tafsir" aria-pressed="${taf()}">Somali tafsir</button></div><div class="ab1">${!canPlay() ? `<a class="btn primary" href="${url()}" target="_blank" rel="noopener">Listen</a>` : `<button class="primary icon" id="a-play" aria-label="Play">${icon('play')}</button>`}<button id="a-s" class="aname"><span><b>${esc(taf() ? span(S.lesson) : SUR[S.track - 1][0])}</b><small>${esc(who())}</small></span></button><button class="icon" id="a-prev" aria-label="${taf() ? 'Previous lesson' : 'Previous surah'}">${icon('prev')}</button><button class="icon" id="a-next" aria-label="${taf() ? 'Next lesson' : 'Next surah'}">${icon('next')}</button></div>
+    ${!canPlay() ? '' : `<div class="ab2"><input type="range" id="a-r" min="0" max="1000" value="0" aria-label="Position"><span class="num" id="a-t">${pos() > 3 ? `Resume at ${mm(pos())}` : ''}</span></div>`}`;
+  $$('[data-k]', b).forEach(x => x.onclick = () => kind(x.dataset.k));
   $('#a-play')?.addEventListener('click', () => au.paused ? (au.getAttribute('src') && !au.error && loaded === key() ? au.play().catch(fail) : play()) : au.pause());
-  $('#a-prev').onclick = () => pick(S.track > 1 ? S.track - 1 : 114); $('#a-next').onclick = () => pick(S.track < 114 ? S.track + 1 : 1);
+  $('#a-prev').onclick = () => turn(-1); $('#a-next').onclick = () => turn(1);
   $('#a-s').onclick = audioDialog; const r = $('#a-r'); if (r) r.onchange = () => { if (au.duration) au.currentTime = r.value / 1000 * au.duration; };
   sync();
 }
-function pick(n) { const was = !au.paused; au.pause(); S.track = n; S.pos = 0; save(); was && canPlay() ? play(n) : (au.removeAttribute('src'), bar()); }
+const size = () => taf() ? TAF[S.sheikh].l.length : 114;
+const at = () => taf() ? S.lesson : S.track - 1;
+function turn(d) { pick((at() + d + size()) % size()); }
+function pick(i) { // i counts from 0
+  const was = live(); run++; au.pause(); taf() ? S.lesson = i : S.track = i + 1; setPos(0); now = null; paint(); save();
+  was && canPlay() ? play() : (au.removeAttribute('src'), bar());
+}
 function sync() { const b = $('#a-play'); if (b) { b.innerHTML = icon(au.paused ? 'play' : 'pause'); b.setAttribute('aria-label', au.paused ? 'Play' : 'Pause'); } }
+function follow() { // mark the verse being recited, and turn the page with it
+  if (taf() || !tim || timKey !== `${set()}-${S.track}` || loaded !== key() || (own.has(key()) && Math.abs(au.duration - tim.at(-1)) > 8)) return;
+  const t = au.currentTime + .15; let i = 0; while (i < tim.length - 2 && tim[i + 1] <= t) i++;
+  const v = `${S.track}:${i + 1}`; if (v === now) return;
+  const before = now; now = v; const on = p => M[p - 1]?.some(l => l.some(s => s[0] === v)), here = p => spread() ? on(right(p)) || on(right(p) + 1) : on(p);
+  if (!here(S.page) && !$('#v-quran').hidden && $('#q-menu').hidden) { // only when the page was following the recitation, or it has just begun
+    if (!before || $(`.mpage [data-v="${before}"]`)) { let p = SUR[S.track - 1][4]; while (p < 604 && !on(p)) p++; S.page = p; save(); draw().then(seen); return; }
+  }
+  paint(); seen();
+}
 let last = 0;
-au.ontimeupdate = () => { const r = $('#a-r'); if (r && !r.matches(':active') && au.duration) r.value = au.currentTime / au.duration * 1000; if ($('#a-t') && au.currentTime) $('#a-t').textContent = `${mm(au.currentTime)} / ${mm(au.duration)}`; if (Math.abs(au.currentTime - last) > 5) { last = S.pos = au.currentTime; save(); } };
-au.onplay = au.onpause = sync; au.onerror = () => { if (au.getAttribute('src')) fail(); };
-au.onended = () => { S.pos = 0; if (S.track < 114) play(S.track + 1); };
-if ('mediaSession' in navigator) for (const [k, f] of [['play', () => au.play()], ['pause', () => au.pause()], ['previoustrack', () => pick(Math.max(1, S.track - 1))], ['nexttrack', () => pick(Math.min(114, S.track + 1))]]) try { navigator.mediaSession.setActionHandler(k, f); } catch {}
+au.ontimeupdate = () => { const r = $('#a-r'); if (r && !r.matches(':active') && au.duration) r.value = au.currentTime / au.duration * 1000; if ($('#a-t') && au.currentTime) $('#a-t').textContent = `${mm(au.currentTime)} / ${mm(au.duration)}`; if (!au.paused && loaded === key()) { follow(); if (Math.abs(au.currentTime - last) > 5) { last = au.currentTime; setPos(last); save(); } } };
+au.onplay = au.onpause = sync; au.onerror = () => { if (loaded && au.getAttribute('src')) fail(); };
+au.onended = () => { if (loaded !== key()) return; setPos(0); if (at() < size() - 1) { taf() ? S.lesson++ : S.track++; play(); } else { now = null; paint(); save(); } };
+if ('mediaSession' in navigator) for (const [k, f] of [['play', () => { if (au.getAttribute('src')) au.play(); }], ['pause', () => au.pause()], ['previoustrack', () => turn(-1)], ['nexttrack', () => turn(1)]]) try { navigator.mediaSession.setActionHandler(k, f); } catch {}
+const opts = (o, v, f = x => x) => Object.entries(o).map(([k, x]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(f(x))}</option>`).join('');
+const speed = () => `<label for="r-s">Speed</label><select id="r-s">${[.75, 1, 1.25, 1.5].map(x => `<option value="${x}"${x === S.rate ? ' selected' : ''}>${x}×</option>`).join('')}</select>`;
 function audioDialog() {
-  const d = openDialog('Recitation', `<label for="r-r">Riwayah</label><select id="r-r">${Object.entries(RIWAYAT).map(([k, v]) => `<option value="${k}"${k === S.riwaya ? ' selected' : ''}>${v[0]}</option>`).join('')}</select><p class="fine">The Mushaf pages are in Hafs. In another riwayah some words will sound different from the page.</p>
-    <label for="r-s">Speed</label><select id="r-s">${[.75, 1, 1.25, 1.5].map(x => `<option value="${x}"${x === S.rate ? ' selected' : ''}>${x}×</option>`).join('')}</select><button class="wide" id="r-go">Open ${esc(SUR[S.track - 1][0])} in the Mushaf</button><h3>Your own audio files</h3><p class="fine">Load Sheikh Sufi’s MP3s from this device to hear them here, even offline. Name each file by its surah number, such as 001.mp3. ${[...own].filter(k => k.startsWith(`sufi-${S.riwaya}-`)).length} of 114 loaded for this riwayah.</p><label class="btn wide">Add audio files<input type="file" accept="audio/*" multiple id="r-f"></label><h3>Choose a surah to hear</h3><ul class="pick sur">${SUR.map((s, i) => `<li><button data-s="${i + 1}"${i + 1 === S.track ? ' aria-current="true"' : ''}><i class="num">${i + 1}</i><b>${esc(s[0])}${own.has(key(i + 1)) ? '<small>On this device</small>' : ''}</b><span lang="ar">${s[1]}</span></button></li>`).join('')}</ul>`);
+  if (taf()) return tafsirDialog();
+  const d = openDialog('Recitation', `<label for="r-q">Qari</label><select id="r-q">${opts(QARI, S.qari, x => x[0])}</select>${S.qari === 'sufi' ? `<label for="r-r">Riwayah</label><select id="r-r">${opts(RIWAYAT, S.riwaya, x => x[0])}</select><p class="fine">The Mushaf pages are in Hafs. In another riwayah some words will sound different from the page.</p>` : ''}
+    ${speed()}<button class="wide" id="r-go">Open ${esc(SUR[S.track - 1][0])} in the Mushaf</button><h3>Choose a surah to hear</h3><ul class="pick sur">${SUR.map((s, i) => `<li><button data-s="${i + 1}"${i + 1 === S.track ? ' aria-current="true"' : ''}><i class="num">${i + 1}</i><b>${esc(s[0])}${own.has(key(i + 1)) ? '<small>On this device</small>' : ''}</b><span lang="ar">${s[1]}</span></button></li>`).join('')}</ul><h3>Your own audio files</h3><p class="fine">Load this qari’s MP3s from this device to hear them here, even offline. Name each file by its surah number, such as 001.mp3. ${[...own].filter(k => k.startsWith(set() + '-')).length} of 114 loaded.</p><label class="btn wide">Add audio files<input type="file" accept="audio/*" multiple id="r-f"></label>`);
   $('#r-f').onchange = e => addFiles([...e.target.files]);
-  $('#r-s').onchange = e => { S.rate = au.playbackRate = +e.target.value; save(); };
-  $('#r-r').onchange = e => { S.riwaya = e.target.value; pick(S.track); };
+  $('#r-s').onchange = e => setRate(+e.target.value);
+  $('#r-q').onchange = e => { setQari(e.target.value); audioDialog(); };
+  $('#r-r')?.addEventListener('change', e => setRiwaya(e.target.value));
   $('#r-go').onclick = () => { closeDialog(); go(SUR[S.track - 1][4]); };
-  $('.sur', d).onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; closeDialog(); play(+b.dataset.s); };
+  $('.sur', d).onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; closeDialog(); play(+b.dataset.s, 1); };
+}
+function tafsirDialog() {
+  const l = TAF[S.sheikh].l, d = openDialog('Somali tafsir', `<label for="r-q">Sheikh</label><select id="r-q">${opts(TAFSIR, S.sheikh)}</select>${speed()}${l[S.lesson][1] ? '<button class="wide" id="r-go">Open these verses in the Mushaf</button>' : ''}<h3>Choose a lesson</h3><ul class="pick sur">${l.map((x, i) => `<li><button data-s="${i}"${i === S.lesson ? ' aria-current="true"' : ''}><i class="num">${i + 1}</i><b>${esc(span(i))}<small>${Math.round(x[3] / 60)} min</small></b></button></li>`).join('')}</ul>`);
+  $('#r-s').onchange = e => setRate(+e.target.value);
+  $('#r-q').onchange = e => { setSheikh(e.target.value); audioDialog(); };
+  $('#r-go')?.addEventListener('click', () => { closeDialog(); const [, s, n] = l[S.lesson]; let p = SUR[s - 1][4]; while (p < 604 && !M[p - 1].some(q => q.some(w => w[0] === `${s}:${n}`))) p++; go(p); hl(`${s}:${n}`); });
+  $('[aria-current]', d)?.scrollIntoView({ block: 'center' });
+  $('.sur', d).onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; closeDialog(); S.lesson = +b.dataset.s; S.tpos = 0; play(); };
 }
 async function addFiles(fs) {
   let ok = 0; const bad = []; navigator.storage?.persist?.().catch(() => {});
@@ -111,23 +218,26 @@ async function addFiles(fs) {
 }
 
 export async function render() {
-  const v = $('#v-quran'); if (built) { draw(); return; }
+  const v = $('#v-quran'); if (built) { menu(); mode(!live()); draw(); return; }
   v.innerHTML = '<p class="wrap">Opening the Mushaf…</p>';
   try { [M, SUR, JUZ] = await Promise.all([load('mushaf'), load('surahs'), load('juz')]); } catch { v.innerHTML = '<p class="wrap">The Mushaf didn’t load. Check your connection and open this tab again.</p>'; return; }
-  for (const k of await audioKeys()) if (String(k).startsWith('sufi-')) own.add(k);
+  for (const k of await audioKeys()) if (QARI[String(k).split('-')[0]]) own.add(k);
   if (built) return; built = true;
-  v.innerHTML = `<div class="qbar"><button id="q-idx" class="aname">${icon('list')}<span><b id="q-title"></b><small id="q-sub"></small></span></button><button class="icon" id="q-next" aria-label="Next page">${icon('left')}</button><button class="icon" id="q-prev" aria-label="Previous page">${icon('right')}</button><button class="icon" id="q-hear" aria-label="Listen to this surah">${icon('play')}</button><button class="icon" id="q-mark" aria-label="Bookmark this page">${icon('mark')}</button></div><div id="q-book"></div><div id="q-sel" hidden><b></b><a class="btn" id="q-note">${icon('note')}Add a note</a></div><div id="q-audio"></div>`;
+  v.innerHTML = `<div class="qbar"><button id="q-idx" class="aname">${icon('list')}<span><b id="q-title"></b><small id="q-sub"></small></span></button><button class="icon" id="q-next" aria-label="Next page">${icon('left')}</button><button class="icon" id="q-prev" aria-label="Previous page">${icon('right')}</button><button class="icon" id="q-mark" aria-label="Bookmark this page">${icon('mark')}</button><button class="icon" id="q-full" aria-label="Full screen page">${icon('full')}</button></div><div id="q-book"></div><div id="q-mini"><button class="icon" id="q-more" aria-label="Show the controls">${icon('menu')}</button><button class="icon" id="q-ear" aria-label="Listen">${icon('ear')}</button></div><div id="q-menu" role="dialog" aria-label="Verse menu" hidden></div><div id="q-audio"></div>`;
   $('#q-idx').onclick = index; $('#q-next').onclick = () => step(1); $('#q-prev').onclick = () => step(-1);
-  $('#q-hear').onclick = () => { const n = (sel ? +sel.split(':')[0] : firstOn(S.page) + 1); play(n); };
-  $('#q-mark').onclick = () => { const on = marked(); S.marks = on ? S.marks.filter(m => m.page !== S.page) : [{ page: S.page, at: Date.now() }, ...S.marks]; save(); $('#q-mark').setAttribute('aria-pressed', !on); toast(on ? 'Bookmark removed' : `Page ${S.page} bookmarked`); };
-  $('#q-note').onclick = () => { location.hash = `notes/${S.page}/${sel}`; };
+  $('#q-full').onclick = () => mode(true); $('#q-mark').onclick = mark;
+  $('#q-more').onclick = () => mode(false);
+  $('#q-ear').onclick = () => { if (!taf() && !live() && !(S.pos > 3)) S.track = firstOn(S.page) + 1; mode(false); bar(); };
+  $('#q-menu').onclick = e => { const a = e.target.closest('[data-a]'); if (a) act(a.dataset.a); };
   const b = $('#q-book'); let x0 = null, y0;
   b.addEventListener('touchstart', e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
   b.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx > 0 ? 1 : -1); x0 = null; }, { passive: true });
-  b.onclick = e => { const t = e.target.closest('[data-v]'); if (t) { hl(sel === t.dataset.v ? null : t.dataset.v); if (sel) { const [a, n] = sel.split(':'); $('#q-sub').textContent = `${SUR[a - 1][0]} ${n}, page ${S.page}`; } } };
-  addEventListener('keydown', e => { if (v.hidden || $('#dlg').open || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') step(1); if (e.key === 'ArrowRight') step(-1); });
-  let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw && !v.hidden) { rw = innerWidth; draw(); } });
-  bar(); draw();
+  let away = false; addEventListener('pointerdown', e => { away = !$('#q-menu').hidden && !e.target.closest('#q-menu'); if (away) menu(); }, true); // a tap outside only closes the menu
+  b.onclick = e => { if (away) return; const t = e.target.closest('[data-v]'); if (t) menu(t.dataset.v, e.clientX, e.clientY); else if (e.target.closest('.mpage,#q-book')) mode(!reading()); };
+  addEventListener('scroll', () => { if (sel && !$('#q-menu').hidden) menu(); }, { passive: true });
+  addEventListener('keydown', e => { if (v.hidden || $('#dlg').open || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'Escape') $('#q-menu').hidden ? mode(!reading()) : menu(); if (e.key === 'ArrowLeft') step(1); if (e.key === 'ArrowRight') step(-1); });
+  let rw = innerWidth, rh = innerHeight; addEventListener('resize', () => { if (v.hidden || (innerWidth === rw && innerHeight === rh)) return; const w = innerWidth !== rw; rw = innerWidth; rh = innerHeight; w ? draw() : fit(); });
+  document.body.classList.toggle('qread', !live()); ready(); bar(); draw();
 }
 
 export async function saveMushaf(e) { // settings: keep every page for offline reading
@@ -136,4 +246,11 @@ export async function saveMushaf(e) { // settings: keep every page for offline r
     catch { b.disabled = false; b.textContent = `Stopped at ${n} of 48. Tap to continue.`; }
 }
 export const setRate = r => { S.rate = au.playbackRate = r; save(); };
-export const setRiwaya = r => { const was = !au.paused; au.pause(); S.riwaya = r; S.pos = 0; au.removeAttribute('src'); save(); if (built) bar(); if (was) toast('Tap play to hear the new riwayah'); };
+// Changing the voice keeps the place: the same surah or verse, in the new voice.
+function swap(f, part) {
+  const was = live() && taf() === part, v = part ? null : now; if (taf() === part) { run++; au.pause(); au.removeAttribute('src'); }
+  f(); save(); if (!built) return; ready(); if (was) v ? play(S.track, +v.split(':')[1]) : play(); else bar();
+}
+export const setQari = q => swap(() => { S.qari = q; S.pos = 0; }, false);
+export const setRiwaya = r => swap(() => { S.riwaya = r; S.pos = 0; }, false);
+export const setSheikh = k => swap(() => { const x = TAF?.[S.sheikh].l[S.lesson]; S.sheikh = k; S.tpos = 0; S.lesson = x?.[1] ? lessonOf(x[1], x[2]) : 0; }, true);

@@ -19,7 +19,7 @@ const defaults = {
   azkarOn: { m: 1, e: 1, s: 0 }, azkarAfter: { m: 20, e: 20, s: 90 }, white: 1,
   rem: { duha: 1, duhaA: '09:45', duhaB: '11:20', witr: 1, witrT: 60, iftar: 1, iftarT: 10, suhur: 1, suhurT: 45, score: 1, scoreT: '22:00' }, score: {},
   fired: {},
-  page: 1, marks: [], notes: [], khatmah: null, khatmahs: 0, read: { d: '', p: [] }, days: {}, azdone: {}, riwaya: 'hafs', track: 1, pos: 0, rate: 1,
+  page: 1, marks: [], notes: [], khatmah: null, khatmahs: 0, read: { d: '', p: [] }, days: {}, azdone: {}, riwaya: 'hafs', track: 1, pos: 0, rate: 1, qari: 'sufi', sheikh: 'dirir', kind: 'quran', lesson: 0, tpos: 0,
   tasbih: { set: 'after', step: 0, n: 0, custom: [], days: {}, goal: 100, mv: 1, ms: 1, loud: 0 }, buzz: true,
   azkar: {}, english: true
 };
@@ -80,6 +80,9 @@ export function openDialog(title, html) {
 }
 export const closeDialog = () => $('#dlg').close();
 
+// A moment of silence. Browsers only let sound start later if the player was first started by a tap.
+export const SILENCE = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACA' + 'gICA'.repeat(266) + 'gA==';
+
 const P = {
   home: '<path d="M3 11.500 12 4l9 7.500M5.500 10v10h13V10M10 20v-6h4v6"/>', menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
   settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100"/>',
@@ -95,6 +98,7 @@ const P = {
   bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 22h4"/>', belloff: '<path d="M6 17v-6a6 6 0 0 1 9-5.200M18 11v6l2 2H8M10 22h4M3 3l18 18"/>',
   play: '<path d="M7 4v16l13-8z" fill="currentColor"/>', pause: '<path d="M8 4v16M16 4v16" stroke-width="4"/>',
   prev: '<path d="M18 5v14L8 12zM6 5v14"/>', next: '<path d="M6 5v14l10-7zM18 5v14"/>',
+  ear: '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3.500v6H5.500A1.500 1.500 0 0 1 4 18.500zM20 14h-3.500v6h2a1.500 1.500 0 0 0 1.500-1.500z"/>', full: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
   left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>', mark: '<path d="M6 3h12v18l-6-5-6 5z"/>',
   list: '<path d="M4 6h16M4 12h16M4 18h16"/>', undo: '<path d="M4 9h10a6 6 0 0 1 0 12H8M4 9l5-5M4 9l5 5"/>', pin: '<path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.500"/>'
 };

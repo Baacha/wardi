@@ -27,18 +27,39 @@ function paint() {
   $('#dial').classList.toggle('hit', on); $('#q-msg').textContent = on ? 'You are facing the qibla' : `Turn ${Math.round(Math.abs(d))}° ${d > 0 ? 'right' : 'left'}`;
   if (on && !was) buzz([60, 40, 60]); was = on;
 }
+// iPhone sometimes stops sending compass readings after the app has been in the background, or repeats one
+// reading while the phone turns. So: listen afresh on every return, watch for silence, and between two
+// compass readings follow the phone's own turning.
+let seenAt = 0, ref = null, refA = 0, frame = 0, watch = 0, tries = 0;
+const gap = (a, b) => ((a - b) % 360 + 540) % 360 - 180;
 function onO(e) {
-  let h = null;
-  if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading;
+  let h = null; const ios = typeof e.webkitCompassHeading === 'number';
+  if (ios) { if (e.webkitCompassHeading >= 0 && !(e.webkitCompassAccuracy < 0)) h = e.webkitCompassHeading; }
   else if (e.absolute && e.alpha != null) h = 360 - e.alpha;
-  if (h == null) return;
-  h = (h + (screen.orientation?.angle ?? window.orientation ?? 0) + dec + 720) % 360;
+  if (h == null) { if (ios && got) weak(); return; }
+  if (ios && e.alpha != null && Math.abs(e.beta || 0) < 60) {
+    if (h !== ref) { ref = h; refA = e.alpha; } else { const d = gap(refA, e.alpha); if (Math.abs(d) > 3) h = ref + d; }
+  }
+  seenAt = Date.now(); tries = 0; h = (h + (screen.orientation?.angle ?? window.orientation ?? 0) + dec + 720) % 360;
   if (!got) { got = true; $('#q-go')?.remove(); }
-  head = head == null ? h : (head + (((h - head) % 360 + 540) % 360 - 180) * .25 + 360) % 360; paint();
+  head = head == null ? h : (head + gap(h, head) * .3 + 360) % 360;
+  frame ||= requestAnimationFrame(() => { frame = 0; paint(); });
 }
-const DOE = window.DeviceOrientationEvent;
+const say = t => { const m = $('#q-msg'); if (m && m.textContent !== t) m.textContent = t; };
+const weak = () => say('The compass is unsure. Move the phone in a figure of eight, away from metal.');
+const DOE = window.DeviceOrientationEvent, KINDS = ['deviceorientationabsolute', 'deviceorientation'];
 export const needsCompass = () => !!DOE?.requestPermission;
-function listen() { if (live) return; addEventListener('deviceorientationabsolute', onO); addEventListener('deviceorientation', onO); live = true; }
+const off = () => { for (const k of KINDS) removeEventListener(k, onO); };
+function listen() { off(); for (const k of KINDS) addEventListener(k, onO); live = true; ref = null; seenAt = Date.now(); clearInterval(watch); watch = setInterval(check, 1000); }
+export function stop() { if (!live) return; off(); clearInterval(watch); live = false; head = ref = null; }
+function check() {
+  if (document.hidden || !got || Date.now() - seenAt < 2500) return;
+  if (tries++ < 3) { off(); for (const k of KINDS) addEventListener(k, onO); seenAt = Date.now(); return; }
+  say('The compass has paused.'); if (!$('#q-go')) { const b = document.createElement('button'); b.className = 'primary'; b.id = 'q-go'; b.textContent = 'Start the compass again'; b.onclick = start; $('#q-msg')?.after(b); }
+  got = false;
+}
+const again = () => { if (!document.hidden && live) { tries = 0; listen(); } };
+document.addEventListener('visibilitychange', again); addEventListener('pageshow', again); addEventListener('focus', again);
 export async function askCompass() { // iPhone only asks after a tap
   try {
     if (EMBED) await (await window.claude?.use?.('permissions'))?.request?.(['motion']);
@@ -49,5 +70,5 @@ export async function askCompass() { // iPhone only asks after a tap
 async function start() {
   const m = $('#q-msg'); m.textContent = 'Reading the compass…';
   if (!await askCompass()) { m.textContent = 'Close Wardi fully, open it again and tap Allow when iPhone asks about motion.'; return; }
-  setTimeout(() => { if (!got && $('#q-msg')) $('#q-msg').textContent = `No compass on this device. Face ${Math.round(bearing)}° from north using any compass.`; }, 2500);
+  tries = 0; setTimeout(() => { if (!got && $('#q-msg')) $('#q-msg').textContent = `No compass on this device. Face ${Math.round(bearing)}° from north using any compass.`; }, 2500);
 }

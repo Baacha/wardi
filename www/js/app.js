@@ -27,6 +27,7 @@ function show() {
   $$('#tabs a').forEach(a => a.dataset.k === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $$('#menu a').forEach(a => a.dataset.k === k ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('#tb').hidden = k === 'home' || k === 'quran'; $('#tb h1').textContent = k === 'azkar' ? 'Azkar' : L[k];
+  if (k !== 'qibla') qibla.stop();
   document.body.dataset.view = cur = k; scrollTo(0, 0); V[k].render(...arg);
 }
 addEventListener('hashchange', show);
@@ -37,7 +38,7 @@ $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg' || e.target
 $('#dlg').addEventListener('close', () => { $('#dlg').onchange = null; });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#alarm').hidden) $('#al-stop').click(); });
 prayer.onPlace(() => { if (['home', 'qibla', 'settings'].includes(cur)) V[cur].render(); });
-prayer.hooks(k => { azkar.show(k); toast({ m: 'Time for the morning azkar', e: 'Time for the evening azkar', s: 'Time for the azkar before sleep' }[k]); if (cur === 'azkar') azkar.render(); }, () => quran.pause());
+prayer.hooks((k, late) => { azkar.show(k); if (!late) toast({ m: 'Time for the morning azkar', e: 'Time for the evening azkar', s: 'Time for the azkar before sleep' }[k]); if (cur === 'azkar') azkar.render(); }, () => quran.pause());
 prayer.render(); prayer.zonePlace(); show(); prayer.startNative(); prayer.tick();
 setInterval(() => { prayer.tick(); if (cur === 'home') home.live(); }, 1000);
 // The opening picture stays five seconds; a tap skips it. Location is asked for once it has gone.
