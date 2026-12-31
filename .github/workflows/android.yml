@@ -34,12 +34,15 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/avd"; mkdir -p "$ANDROID_AVD_HOME"
           T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           (yes || true) | "$T/sdkmanager" --install "$I" emulator platform-tools > /dev/null
           echo no | "$T/avdmanager" create avd -n w -k "$I" -d pixel_6
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd w -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          A="$ANDROID_HOME/platform-tools/adb"
+          for n in $(seq 120); do [ "$(timeout 10 "$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo "ready after $((n * 3)) s" && exit 0; sleep 3; done
+          tail -50 emu.log; exit 1
       - run: npm i --no-save --ignore-scripts playwright@1 && node android/test.mjs out/Wardi-test.apk
       - uses: actions/upload-artifact@v4
         if: always()
