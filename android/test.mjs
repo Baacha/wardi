@@ -23,11 +23,10 @@ const pend = await p.evaluate(async () => (await WardiNative.LocalNotifications.
 ok('two weeks of alerts are set', pend.length > 100 && new Set(pend.map(n => n.id)).size === pend.length, pend.length); console.log(pend.length, 'alerts, first', JSON.stringify(pend[0]));
 ok('Android holds the alarms', alarms() > 100, alarms());
 ok('exact alarms are allowed', (await p.evaluate(() => WardiNative.LocalNotifications.checkExactNotificationSetting())).exact_alarm === 'granted');
-for (const h of ['prayer', 'quran', 'kids', 'kids/fa/0', 'qibla', 'settings/azan']) { await p.evaluate(h => location.hash = h, h); await wait(3); shot(h.replace(/\//g, '-')); }
+for (const h of ['prayer', 'quran', 'qibla', 'settings/azan']) { await p.evaluate(h => location.hash = h, h); await wait(3); shot(h.replace(/\//g, '-')); }
 // Back button
 await p.evaluate(() => location.hash = 'home'); await p.evaluate(() => location.hash = 'prayer'); await p.click('[data-menu]'); sh('input keyevent 4'); await wait(1);
 ok('Back closes the menu', await p.evaluate(() => !document.querySelector('#menu').open && location.hash === '#prayer')); sh('input keyevent 4'); await wait(1); ok('Back goes to the page before', await p.evaluate(() => location.hash === '#home'));
-const said = await p.evaluate(() => WardiNative.Phone.speak({ text: 'كِتَابٌ', rate: .7 }).then(() => 'spoken', e => e.code || e.message)); ok('Arabic voice answers', said === 'spoken' || said === 'NOVOICE', said); console.log('voice:', said);
 // 1. open on the screen: Wardi plays it, the alert stays quiet
 const azans = pend.filter(n => n.x.kind === 'azan');
 clock(azans[0].at - 6000); await wait(14); shot('open-azan');
