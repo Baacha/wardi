@@ -69,12 +69,14 @@ function chime() {
       g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.35, at + .02); g.gain.exponentialRampToValueAtTime(.001, at + 1.2);
       o.start(at); o.stop(at + 1.3);
     });
+    if (DROID) setTimeout(() => ctx.suspend(), 6000);
   } catch {}
 }
 export const rearm = () => { if ($("#alarm").hidden) unlock(); };
 async function unlock() { // Browsers only let sound start later if it was first started by a tap.
   // The azan itself is never loaded here: a phone can let a muted or paused file be heard when the app is reopened.
   for (const a of [azan, iq]) { a.src = SILENCE; a.play().catch(() => {}); }
+  if (DROID) return; // needs no tap there, and an open sound line would keep the phone awake
   try { ctx ??= new (window.AudioContext || webkitAudioContext)(); await ctx.resume(); } catch {}
 }
 async function notify(title, body, tag) {
