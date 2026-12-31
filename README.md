@@ -1,6 +1,6 @@
-# Wardi for iPhone
+# Wardi for iPhone and Android
 
-The Wardi web app inside a native iPhone app (Capacitor), with scheduled azan notifications.
+The Wardi web app inside native apps (Capacitor), with an azan that sounds while Wardi is closed.
 `www/` is the built web app. To rebuild it from `../wird`, run `npm run build`.
 
 ## Put it on your iPhone
@@ -14,3 +14,10 @@ If the bundle ID is taken, change `app.wardi.daily` in `capacitor.config.json` a
 - iOS plays a notification sound for at most 30 seconds, so the alert plays a 26 to 29 second opening. Tapping it plays the full azan.
 - iOS holds 64 scheduled notifications per app, about a week of azans. Opening Wardi renews them, and an alert reminds you a day before they run out.
 - The ring switch and Focus modes can mute notifications.
+
+## Android
+- Install: open https://baacha.github.io/wardi/Wardi.apk on the phone and allow your browser to install apps. Android 8 or later, with an up-to-date Android System WebView.
+- The "Android app" workflow compiles it and runs `android/test.mjs` on virtual phones: the azan with Wardi closed, its Stop button, silent mode, the Quran with the screen off, and a restart.
+- The azan is played whole by `AzanService`, on the alarm volume, at the exact minute. Two weeks of alerts are set ahead, and set again after a restart.
+- `android.mjs` makes two small changes to the notifications plugin after `npm install`.
+- The published app is signed with a key that is not in this repository. An update must be signed with the same key, or phones will refuse it.
