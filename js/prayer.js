@@ -1,5 +1,5 @@
 import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, ymd, minutesIn, clock, addDay, today, getAudio, loc } from './core.js';
-import { hij, fastStart } from './hijri.js';
+import { hij, fastStart, MONTHS } from './hijri.js';
 import { tr } from './i18n.js';
 
 export const PRAYERS = [['fajr', 'Fajr', 'الفجر'], ['dhuhr', 'Dhuhr', 'الظهر'], ['asr', 'Asr', 'العصر'], ['maghrib', 'Maghrib', 'المغرب'], ['isha', 'Isha', 'العشاء']];
@@ -151,7 +151,7 @@ export const syncAlerts = force => {
   if (!NATIVE) return;
   if (force) planned = '';
   clearTimeout(timer); timer = setTimeout(() => queue = queue.then(async () => {
-    const N = NATIVE.LocalNotifications, plan = planAlerts(), sig = JSON.stringify(plan.map(n => [n.title, n.body, n.sound, +n.schedule.at]));
+    const N = NATIVE.LocalNotifications, plan = (await N.checkPermissions()).display === 'granted' ? planAlerts() : [], sig = JSON.stringify(plan.map(n => [n.title, n.body, n.sound, +n.schedule.at]));
     if (sig === planned) return;
     const old = (await N.getPending()).notifications;
     if (old.length) await N.cancel({ notifications: old.map(n => ({ id: n.id })) });
@@ -179,7 +179,7 @@ export function startNative() {
 }
 
 // --- view --------------------------------------------------------------
-export const hijri = d => { try { const x = new Date(+d + S.hijri * 864e5); return new Intl.DateTimeFormat(`${S.lang === 'ar' ? 'ar' : 'en-GB'}-u-ca-islamic-umalqura-nu-latn`, { timeZone: S.place.tz, day: 'numeric', month: 'long', year: 'numeric' }).format(x); } catch { return ''; } };
+export const hijri = d => { try { if (S.lang === 'so') { const h = hij(today()); return `${h.d} ${tr(MONTHS[h.m - 1])} ${h.y} H`; } const x = new Date(+d + S.hijri * 864e5); return new Intl.DateTimeFormat(`${S.lang === 'ar' ? 'ar' : 'en-GB'}-u-ca-islamic-umalqura-nu-latn`, { timeZone: S.place.tz, day: 'numeric', month: 'long', year: 'numeric' }).format(x); } catch { return ''; } };
 let T;
 function sky() { // the sun's height through the day, with the five prayers on it
   const w = 720, h = 210, tz = S.place.tz, noon = minutesIn(T.dhuhr, tz), x = m => m / 1440 * w;
@@ -259,19 +259,38 @@ export async function exportIcs() {
 // --- place & settings --------------------------------------------------
 const km = (a, b, c, d) => { const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
 let placeChanged = () => {}; export const onPlace = f => placeChanged = f;
-function setPlace(p, quiet) { S.place = p; save(); if ($('#dlg').open) closeDialog(); T = null; render(); placeChanged(); if (!quiet) toast(`Times set for ${p.name}`); }
+function setPlace(p, quiet) { S.place = p; save(); if ($('#d-list')) closeDialog(); T = null; render(); placeChanged(); if (!quiet) toast(`Times set for ${p.name}`); }
 async function fromCoords(c, quiet) {
   let near = null, best = 1e9;
   try { for (const x of await load('cities')) { const d = km(c.latitude, c.longitude, x[3], x[4]); if (d < best) { best = d; near = x; } } } catch {}
   const o = S.place, tz = Intl.DateTimeFormat().resolvedOptions().timeZone; S.located = Date.now(); S.auto = true; save();
   if (quiet && o.src === 'gps' && o.tz === tz && km(o.lat, o.lng, c.latitude, c.longitude) < 3) return;
+  const name = near && best < 60 ? near[0] : 'My location', moved = km(o.lat, o.lng, c.latitude, c.longitude), kept = S.keep && km(S.keep[0], S.keep[1], c.latitude, c.longitude) < 25;
+  if (quiet && o.src === 'gps' && moved > 25 && name !== o.name) { // a new place: ask first
+    if (kept || $('#dlg').open || !$('#alarm').hidden) return;
+    const d = openDialog('You are in a new place', `<p>${tr(`Wardi found you in ${name}. Update the prayer times and qibla?`)}</p><button class="primary wide" id="mv-y">Update to ${esc(name)}</button><button class="wide" id="mv-n">Keep ${esc(o.name)}</button>`);
+    $('#mv-y', d).onclick = () => { closeDialog(); fromCoords(c); };
+    $('#mv-n', d).onclick = () => { S.keep = [c.latitude, c.longitude]; save(); closeDialog(); };
+    return;
+  }
+  S.keep = null;
   setPlace({ name: near && best < 60 ? near[0] : 'My location', country: near?.[1] || '', iso: near?.[2] || '', lat: c.latitude, lng: c.longitude, tz, src: 'gps' }, quiet && o.name === near?.[0]);
 }
 const getPos = (ok, no, o) => NATIVE ? NATIVE.Geolocation.getCurrentPosition(o).then(ok, no) : navigator.geolocation.getCurrentPosition(ok, no, o);
-export function locate() {
-  if (!NATIVE && !navigator.geolocation) return toast('Location isn’t available. Search for your city.');
-  toast('Finding your location…');
-  getPos(p => fromCoords(p.coords), () => toast('Location was not allowed. Search for your city instead.'), { enableHighAccuracy: true, timeout: 15000 });
+// Resolves to nothing when it worked, or to the reason it did not.
+export function locate(silent) {
+  silent = silent === true; const say = m => { if (!silent) NATIVE ? toast(m) : openDialog('Location', `<p>${m}</p>`); return m; };
+  if (!NATIVE && !navigator.geolocation) return Promise.resolve(say('Location isn’t available. Search for your city.'));
+  if (!silent) toast('Finding your location…');
+  return new Promise(ok => getPos(async p => { await fromCoords(p.coords, false); ok(); }, e => ok(say(e?.code > 1 ? 'Your location couldn’t be found. Try again near a window.' : NATIVE ? 'Location was not allowed. Search for your city instead.' : 'Open iPhone Settings, Privacy & Security, Location Services, Safari Websites, and choose While Using. Then try again.')), { enableHighAccuracy: true, timeout: 15000, maximumAge: 6e4 }));
+}
+export const alertsState = () => NATIVE ? +!!S.alerts : 'Notification' in window && Notification.permission === 'granted' ? 1 : 0;
+export async function askAlerts() {
+  unlock();
+  if (NATIVE) { if (!await turnOnNative()) return 'Allow notifications for Wardi in iPhone Settings, then try again'; S.alerts = 1; S.on = true; save(); syncAlerts(true); return; }
+  if (!('Notification' in window)) return 'Add Wardi to your Home Screen first, then open it from there.';
+  try { if (await Notification.requestPermission() === 'granted') return; } catch {}
+  return 'Allow notifications for Wardi in iPhone Settings, then try again';
 }
 // Before any permission, the phone's time zone gives a sensible first city.
 export async function zonePlace() {
@@ -280,16 +299,23 @@ export async function zonePlace() {
   const is = z => same[z] ??= z === tz || (() => { try { return new Intl.DateTimeFormat('en', { timeZone: z }).resolvedOptions().timeZone === tz; } catch { return false; } })();
   try { const x = (await load('cities')).find(c => is(c[5])); if (x && S.place.src === 'sample') setPlace({ name: x[0], country: x[1], iso: x[2], lat: x[3], lng: x[4], tz: x[5], src: 'zone' }, true); } catch {}
 }
-// Runs on every start. Browsers that would ask again each time are asked at most twice a day.
+// Runs on every start and return to the app. Browsers that would ask again each time are asked at most
+// every three hours, or at once when the phone's time zone has changed.
+let looking = false;
 export async function autoPlace() {
-  if (!S.auto || EMBED || (!NATIVE && !navigator.geolocation)) return;
-  let st = NATIVE ? 'granted' : ''; try { st ||= (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
-  if (st === 'denied' || (st !== 'granted' && Date.now() - S.located < 432e5)) return;
-  getPos(p => fromCoords(p.coords, true), () => { S.located = Date.now(); save(); }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 6e5 });
+  if (!S.auto || !S.setup || looking || EMBED || (!NATIVE && !navigator.geolocation)) return;
+  looking = true;
+  try {
+    let st = NATIVE ? 'granted' : ''; try { st ||= (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, away = tz !== S.place.tz && tz !== S.askTz;
+    if (st === 'denied' || (st !== 'granted' && !away && Date.now() - S.located < 108e5)) return;
+    S.askTz = tz; S.located = Date.now(); save();
+    await new Promise(ok => getPos(p => fromCoords(p.coords, true).finally(ok), ok, { enableHighAccuracy: false, timeout: 20000, maximumAge: 0 }));
+  } finally { looking = false; }
 }
 export async function placeDialog() {
   const d = openDialog('Your location', `${EMBED ? '' : `<button class="primary wide" id="d-gps">${icon('pin')}Use my location</button>`}<label for="d-city">Search for a city</label><input id="d-city" type="search" autocomplete="off" placeholder="London, Kano, Jakarta"><ul class="pick" id="d-list"></ul>`);
-  $('#d-gps')?.addEventListener('click', locate);
+  $('#d-gps')?.addEventListener('click', () => locate());
   let C; try { C = await load('cities'); } catch { return toast('The city list didn’t load. Try again when online.'); }
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), inp = $('#d-city', d);
   const draw = () => {

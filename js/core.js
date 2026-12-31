@@ -13,7 +13,7 @@ const defaults = {
   place: { name: 'Makkah', country: 'Saudi Arabia', iso: 'SA', lat: 21.427, lng: 39.826, tz: 'Asia/Riyadh', src: 'sample' },
   auto: true, located: 0, theme: 'auto', lang: 'en',
   method: 'auto', asr: 'Shafi', hijri: 0,
-  on: false, voice: 'adhan-makkah',
+  on: true, voice: 'adhan-makkah',
   bell: { fajr: 1, dhuhr: 1, asr: 1, maghrib: 1, isha: 1 },
   iqama: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 },
   azkarOn: { m: 1, e: 1, s: 0 }, azkarAfter: { m: 20, e: 20, s: 90 }, white: 1,
@@ -35,6 +35,8 @@ export const S = merge(defaults, saved);
 if (saved?.place && !saved.place.src) S.place.src = saved.place.sample ? 'sample' : 'city';
 if (saved?.mark && !saved.marks) S.marks = [{ page: saved.mark.page, at: Date.now() }];
 delete S.mark;
+// Once, for people who had Wardi before the azan came on by itself.
+if (!S.v) { S.v = 2; if (saved) S.on = true; if ('switch' in HTMLInputElement.prototype && !navigator.vibrate && !NATIVE) S.buzz = false; }
 export const applyTheme = () => { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.dataset.theme = S.theme; };
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
@@ -46,13 +48,21 @@ export function toast(m) {
   const t = $('#toast'); t.textContent = m; t.className = 'show';
   clearTimeout(tt); tt = setTimeout(() => t.className = '', 3200);
 }
-// iPhone browsers have no vibration, but from iOS 18 flipping a switch control gives a light tap.
-const SWITCH = 'switch' in HTMLInputElement.prototype && !navigator.vibrate;
+// iPhone browsers have no vibration, but flipping a switch control gives a light tap. Since iOS 26.5 only a
+// finger can do that, not code, so an unseen switch lies over a button when its next press should be felt.
+export const SWITCH = 'switch' in HTMLInputElement.prototype && !navigator.vibrate && !NATIVE;
+export function overlay(btn, on) {
+  let i = btn.parentElement.querySelector(':scope > .hap');
+  if (!SWITCH || !on) return i?.remove();
+  if (i) return;
+  i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.className = 'hap'; i.tabIndex = -1; i.setAttribute('aria-hidden', 'true');
+  i.addEventListener('change', () => btn.click()); btn.after(i);
+}
 export const CAN_BUZZ = !!NATIVE || !!navigator.vibrate || SWITCH;
 function tapHaptic(p) {
   if (!SWITCH) return;
   const one = () => { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.append(i); l.style.display = 'none'; document.head.append(l); l.click(); l.remove(); };
-  one(); if (Array.isArray(p)) { setTimeout(one, 130); setTimeout(one, 260); }
+  if (Array.isArray(p)) { setTimeout(one, 130); setTimeout(one, 260); }
 }
 export const buzz = (p, always) => {
   if (!S.buzz && !always) return;
@@ -99,7 +109,7 @@ export const minutesIn = (d, tz) => {
   return p.hour * 60 + p.minute + p.second / 60;
 };
 export const clock = (d, tz) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
-export const loc = () => S.lang === 'ar' ? 'ar-u-ca-gregory-nu-latn' : S.lang === 'so' ? 'so' : 'en-GB';
+export const loc = () => S.lang === 'ar' ? 'ar-u-ca-gregory-nu-latn' : 'en-GB';
 export const addDay = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const today = () => ymd(new Date(), S.place.tz);
 
