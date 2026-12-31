@@ -1,0 +1,51 @@
+// Runs the built app on an Android emulator: node android/test.mjs <apk>. Needs root adb, because it moves the clock.
+import { _android } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+const P = 'app.wardi.daily', adb = (...a) => { try { return execFileSync('adb', a, { encoding: 'utf8', timeout: 90e3, maxBuffer: 1e8 }); } catch (e) { return (e.stdout || '') + (e.stderr || ''); } }, sh = c => adb('shell', c), wait = s => new Promise(r => setTimeout(r, s * 1000));
+let bad = 0; const ok = (n, v, x = '') => { console.log(v ? 'pass' : 'FAIL', n, v ? '' : String(x).slice(0, 1500)); if (!v) bad++; };
+mkdirSync('shots', { recursive: true }); const shot = n => sh(`screencap -p /sdcard/s.png`) + adb('pull', '/sdcard/s.png', `shots/${n}.png`);
+const alarms = () => new Set([...sh('dumpsys alarm').matchAll(/tag=\*walarm\*:app\.wardi\.daily\/[^\n]*TimedNotificationPublisher[\s\S]{0,300}?origWhen=([^\n]+?) window/g)].map(m => m[1])).size || (sh('dumpsys alarm').match(/walarm\*:app\.wardi\.daily/g) || []).length;
+const sounding = () => sh('dumpsys audio').split('\n').filter(l => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l));
+const ringing = () => sounding().some(l => /USAGE_NOTIFICATION/.test(l));
+const shown = () => (sh('dumpsys notification --noredact').match(/NotificationRecord\([^\n]*pkg=app\.wardi\.daily[^\n]*/g) || []).filter(l => !/playing/.test(l));
+const clock = ms => sh(`date -u @${Math.floor(ms / 1000)}`);
+let dev;
+const page = async () => { [dev] = await _android.devices(); const v = await dev.webView({ pkg: P }, { timeout: 60e3 }), p = await v.page(); await p.waitForSelector('#tabs a', { timeout: 60e3 }); return p; };
+const open = async () => { sh(`am start -W -n ${P}/.MainActivity`); return page(); };
+adb('root'); await wait(3); adb('wait-for-device'); sh('settings put global auto_time 0; settings put global window_animation_scale 0; svc power stayon true; input keyevent 82');
+console.log(adb('install', '-r', '-g', process.argv[2]).trim());
+let p = await open(); const errs = []; const watch = () => p.on('pageerror', e => errs.push(e.message)); watch();
+console.log('web view', await p.evaluate(() => navigator.userAgent.match(/Chrome\/\d+/)[0]));
+await p.evaluate(() => { localStorage['wird.v1'] = JSON.stringify({ setup: 1, v: 3, on: true, auto: false, place: { name: 'Mogadishu', country: 'Somalia', iso: 'SO', lat: 2.046, lng: 45.318, tz: 'Africa/Mogadishu', src: 'city' } }); sessionStorage.nosplash = 1; location.reload(); });
+await wait(8); shot('home');
+const pend = await p.evaluate(async () => (await WardiNative.LocalNotifications.getPending()).notifications.map(n => ({ id: n.id, at: +new Date(n.schedule.at), ch: n.channelId, t: n.title, b: n.body, x: n.extra })).sort((a, b) => a.at - b.at));
+ok('two weeks of alerts are set', pend.length > 100 && new Set(pend.map(n => n.id)).size === pend.length, pend.length); console.log(pend.length, 'alerts, first', JSON.stringify(pend[0]));
+ok('Android holds the alarms', alarms() > 100, alarms());
+ok('exact alarms are allowed', (await p.evaluate(() => WardiNative.LocalNotifications.checkExactNotificationSetting())).exact_alarm === 'granted');
+for (const h of ['prayer', 'quran', 'kids', 'kids/fa/0', 'qibla', 'settings/azan']) { await p.evaluate(h => location.hash = h, h); await wait(3); shot(h.replace(/\//g, '-')); }
+// Back button
+await p.evaluate(() => location.hash = 'home'); await p.evaluate(() => location.hash = 'prayer'); await p.click('[data-menu]'); sh('input keyevent 4'); await wait(1);
+ok('Back closes the menu', await p.evaluate(() => !document.querySelector('#menu').open && location.hash === '#prayer')); sh('input keyevent 4'); await wait(1); ok('Back goes to the page before', await p.evaluate(() => location.hash === '#home'));
+const said = await p.evaluate(() => WardiNative.Phone.speak({ text: 'كِتَابٌ', rate: .7 }).then(() => 'spoken', e => e.code || e.message)); ok('Arabic voice answers', said === 'spoken' || said === 'NOVOICE', said); console.log('voice:', said);
+// 1. open on the screen: Wardi plays it, the alert stays quiet
+const azans = pend.filter(n => n.x.kind === 'azan');
+clock(azans[0].at - 6000); await wait(14); shot('open-azan');
+ok('open: azan screen shows', await p.evaluate(() => !document.querySelector('#alarm').hidden)); ok('open: no second azan from the alert', !shown().length && !ringing(), shown()); ok('open: sound plays', sounding().length === 1, sounding().join('\n'));
+sh('input keyevent 4'); await wait(1); ok('Back stops the azan', await p.evaluate(() => document.querySelector('#alarm').hidden) && !sounding().length, sounding());
+// 2. closed: the whole azan
+sh('input keyevent 3'); await wait(2); sh(`am kill ${P}`); await wait(2); const dead = !sh(`pidof ${P}`).trim(); ok('closed: Wardi is not running', dead);
+clock(azans[1].at - 8000); await wait(14); ok('closed: alert is shown', shown().some(l => /wardi-adhan/.test(l)), shown().join('\n') || 'none'); ok('closed: azan sounds', ringing(), sounding().join('\n')); sh('cmd statusbar expand-notifications'); await wait(2); shot('closed-azan'); sh('cmd statusbar collapse');
+await wait(45); ok('closed: still sounding after a minute', ringing(), sounding().join('\n'));
+sh('cmd statusbar expand-notifications'); await wait(2); sh('uiautomator dump /sdcard/u.xml'); const m = /text="[^"]*azan"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(sh('cat /sdcard/u.xml')); ok('alert can be tapped', !!m);
+if (m) { sh(`input tap ${(+m[1] + +m[3]) / 2} ${(+m[2] + +m[4]) / 2}`); await wait(7); p = await page(); watch(); await wait(3); shot('tapped'); ok('tap: azan stops', !ringing(), sounding().join('\n')); ok('tap: the words open', await p.evaluate(() => !document.querySelector('#alarm').hidden && !document.querySelector('#al-play').hidden)); await p.evaluate(() => document.querySelector('#al-stop')?.click()); }
+// 3. Quran with the screen off
+p = await open(); await p.evaluate(() => location.hash = 'quran'); await wait(3); await p.evaluate(() => document.querySelector('#a-play').click()); await wait(12);
+const net = sounding().length > 0; ok('Quran plays', net, sounding()); ok('Quran service is on', /PlayService/.test(sh(`dumpsys activity services ${P}`)));
+sh('svc power stayon false; input keyevent 223'); await wait(75); ok('Quran goes on with the screen off', sounding().length > 0, sounding()); sh('input keyevent 224; input keyevent 82; svc power stayon true'); await wait(1); sh('cmd statusbar expand-notifications'); await wait(2); shot('quran-alert'); sh('cmd statusbar collapse');
+await p.evaluate(() => document.querySelector('#a-play').click()); await wait(12); ok('Quran service ends', !/ServiceRecord[^\n]*PlayService/.test(sh(`dumpsys activity services ${P}`)));
+// 4. restart, with an azan missed while the phone was off
+await wait(2); const n0 = alarms(); sh('input keyevent 3'); adb('reboot'); await wait(15); adb('wait-for-device'); for (let i = 0; i < 90 && sh('getprop sys.boot_completed').trim() !== '1'; i++) await wait(2);
+await wait(25); ok('restart: alarms are set again', alarms() > 90, `${alarms()} of ${n0}`); ok('restart: nothing sounds late', !ringing() && !shown().length, shown()); console.log('alarms before and after restart', n0, alarms());
+ok('no page errors', !errs.length, errs); const log = adb('logcat', '-d', '-b', 'crash'); ok('no crashes', !log.includes(P), log);
+await dev?.close().catch(() => {}); console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

@@ -1,4 +1,4 @@
-import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, ymd, minutesIn, clock, addDay, today, getAudio, loc, SILENCE } from './core.js';
+import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, DROID, ymd, minutesIn, clock, addDay, today, getAudio, loc, SILENCE } from './core.js';
 import { hij, fastStart, MONTHS } from './hijri.js';
 import { tr } from './i18n.js';
 
@@ -79,7 +79,7 @@ async function unlock() { // Browsers only let sound start later if it was first
 }
 async function notify(title, body, tag) {
   title = tr(title); body = tr(body);
-  if (NATIVE) return; // iOS already has these scheduled
+  if (NATIVE) return; // the phone already has these scheduled
   try {
     if (Notification.permission !== 'granted') return;
     const r = await navigator.serviceWorker?.getRegistration();
@@ -97,7 +97,7 @@ const AZAN = fajr => [['اللَّهُ أَكْبَرُ', 4, 'Allah is the great
 const IQAMA = hanafi => AZAN(false).slice(0, 5).map(([a, n, e], i) => [a, hanafi ? n : i ? 1 : 2, e]).concat([['قَدْ قَامَتِ الصَّلَاةُ', 2, 'The prayer has begun'], ['اللَّهُ أَكْبَرُ', 2, 'Allah is the greatest'], ['لَا إِلَهَ إِلَّا اللَّهُ', 1, 'There is no god but Allah']]);
 const callHtml = rows => `<ol class="call">${rows.map(([a, n, e]) => `<li><p class="ar" lang="ar" dir="rtl">${a}</p><p>${e}</p><b>${n}×</b></li>`).join('')}</ol>`;
 
-export async function ring(kind, k, preview) {
+export async function ring(kind, k, preview, still) { // still: the words without the sound
   const [, en, ar] = nameOf(k), el = $('#alarm'), isAzan = kind === 'azan';
   el.innerHTML = `<div class="ainner"><p>${isAzan ? 'Azan' : 'Iqama'}</p><h2 id="al-title">${en}${S.lang === 'ar' ? '' : `<span lang="ar">${ar}</span>`}</h2>
     <p class="anote">${isAzan ? (S.iqama[k] ? `Iqama ${S.iqama[k]} minutes after the azan` : 'It is time to pray') : 'Stand for prayer'}</p>
@@ -108,9 +108,9 @@ export async function ring(kind, k, preview) {
   $('#al-stop').onclick = close;
   if (!preview) notify(isAzan ? `${en}: time to pray` : `${en}: iqama`, S.place.name, `${kind}-${k}`);
   const src = await srcFor(kind, k === 'fajr'), a = isAzan ? azan : iq;
-  if (el.hidden) return; if (!src) { chime(); return; }
+  if (el.hidden) return; if (!src) { if (!still) chime(); return; }
   const go = async () => { const ok = await playAlarm(a, src); const b = $('#al-play'); if (b) b.hidden = ok; };
-  $('#al-play').onclick = go; go();
+  $('#al-play').onclick = go; if (still) $('#al-play').hidden = false; else go();
 }
 // The azan sounds only at its own minute. If the phone was asleep or Wardi was in the background when the
 // time came, reopening shows a quiet line instead of a late azan.
@@ -123,6 +123,7 @@ function back() { // a sound the phone held back while Wardi was away must not b
 }
 document.addEventListener('visibilitychange', back); addEventListener('pageshow', back);
 export function tick() {
+  if (DROID && document.hidden) return; // Android goes on running the page, but the phone's own alert sounds then
   const now = Date.now(), day = today();
   const key = day + JSON.stringify([S.place.lat, S.place.lng, S.method, S.asr, S.bell, S.iqama, S.azkarOn, S.azkarAfter, S.white, S.hijri, S.rem]);
   // Yesterday is included because Isha's iqama can fall after midnight.
@@ -139,26 +140,30 @@ export function tick() {
   live(new Date());
 }
 
-// --- iPhone app: azan while Wardi is closed -----------------------------
+// --- iPhone and Android apps: azan while Wardi is closed ----------------
 // iOS holds at most 64 scheduled notifications per app, so iqama alerts cover the first
 // two days, azan and azkar fill the rest (about a week), and the last slot asks the
-// person to open Wardi. Every opening of the app fills the week again.
+// person to open Wardi. Every opening of the app fills the week again. Android holds 500 and plays the whole azan.
 export function planAlerts(now = Date.now()) {
   if (!S.on) return [];
   let d = addDay(today(), -1); const all = [];
   for (let i = 0; i < 16; i++, d = addDay(d, 1)) all.push(...eventsFor(d));
-  const due = all.filter(e => e.at > now + 5000 && (e.kind !== 'iqama' || e.at < now + 1728e5)).sort((a, b) => a.at - b.at).slice(0, 63);
+  const due = all.filter(e => e.at > now + 5000 && (DROID || e.kind !== 'iqama' || e.at < now + 1728e5)).sort((a, b) => a.at - b.at).slice(0, DROID ? 400 : 63);
   if (!due.length) return [];
   const voice = S.voice === 'own' ? 'adhan-makkah' : S.voice;
   const list = due.map((e, i) => {
     const en = nameOf(e.k)?.[1] || '';
-    const [title, body, sound] = e.kind === 'azan' ? [`${en} azan`, S.iqama[e.k] ? `Iqama at ${clock(new Date(e.at + S.iqama[e.k] * 6e4), S.place.tz)}. Tap to hear the full azan.` : 'Tap to hear the full azan.', e.k === 'fajr' ? 'adhan-fajr.wav' : `${voice}.wav`]
+    const [title, body, sound] = e.kind === 'azan' ? [`${en} azan`, `${S.iqama[e.k] ? `Iqama at ${clock(new Date(e.at + S.iqama[e.k] * 6e4), S.place.tz)}. ` : ''}${DROID ? 'Tap to stop the azan.' : 'Tap to hear the full azan.'}`, e.k === 'fajr' ? 'adhan-fajr.wav' : `${voice}.wav`]
       : e.kind === 'iqama' ? [`${en} iqama`, 'Stand for prayer.', 'chime.wav'] : e.kind === 'fast' ? [...FAST, 'chime.wav'] : e.kind === 'rem' ? [REM[e.k][0], REM[e.k][1], 'chime.wav'] : [AZ[e.k], 'A few minutes of remembrance.', 'chime.wav'];
-    return { id: i + 1, title: tr(title), body: tr(body), sound, schedule: { at: new Date(e.at), allowWhileIdle: true }, interruptionLevel: nameOf(e.k) ? 'timeSensitive' : 'active', threadIdentifier: nameOf(e.k) ? 'prayer' : e.kind, extra: { kind: e.kind, k: e.k, id: e.id, at: e.at } };
+    return { id: DROID ? idAt(e.at, i) : i + 1, title: tr(title), body: tr(body), sound, schedule: { at: new Date(e.at), allowWhileIdle: true }, interruptionLevel: nameOf(e.k) ? 'timeSensitive' : 'active', threadIdentifier: nameOf(e.k) ? 'prayer' : e.kind, extra: { kind: e.kind, k: e.k, id: e.id, at: e.at } };
   });
-  list.push({ id: 64, title: tr('Open Wardi to keep your azan going'), body: tr('Your scheduled azans end tomorrow. Opening the app sets the next days.'), sound: 'chime.wav', schedule: { at: new Date(Math.max(now + 6e4, due.at(-1).at - 864e5 + 6e4)) }, interruptionLevel: 'active', threadIdentifier: 'wird', extra: { kind: 'refresh' } });
+  list.push({ id: DROID ? 1 : 64, title: tr('Open Wardi to keep your azan going'), body: tr('Your scheduled azans end tomorrow. Opening the app sets the next days.'), sound: 'chime.wav', schedule: { at: new Date(Math.max(now + 6e4, due.at(-1).at - 864e5 + 6e4)) }, interruptionLevel: 'active', threadIdentifier: 'wird', extra: { kind: 'refresh' } });
   return list;
 }
+// On Android an alert keeps its own number, so renewing the plan never silences one that is sounding.
+const idAt = (at, i) => Math.floor(at / 6e4) * 8 % 2e9 + i % 8;
+const channel = s => 'wardi-' + s.split('.')[0];
+const channels = () => Promise.all([['adhan-makkah.wav', 'Azan from Makkah'], ['adhan-madinah.wav', 'Azan from Madinah'], ['adhan-fajr.wav', 'Fajr azan'], ['chime.wav', 'Iqama and reminders']].map(([s, n]) => NATIVE.LocalNotifications.createChannel({ id: channel(s), name: tr(n), sound: s.replace('-', '_').replace('.wav', '.mp3'), importance: 4, visibility: 1, vibration: true })));
 let queue = Promise.resolve(), timer, planned = '';
 export const syncAlerts = force => {
   if (!NATIVE) return;
@@ -168,7 +173,8 @@ export const syncAlerts = force => {
     if (sig === planned) return;
     const old = (await N.getPending()).notifications;
     if (old.length) await N.cancel({ notifications: old.map(n => ({ id: n.id })) });
-    if (plan.length) await N.schedule({ notifications: plan });
+    if (plan.length && DROID) await channels();
+    if (plan.length) await N.schedule({ notifications: DROID ? plan.map(({ sound, ...n }) => ({ ...n, channelId: channel(sound) })) : plan });
     planned = sig;
   }).catch(() => toast('Your azan alerts couldn’t be set. Close Wardi and open it again.')), 400);
 };
@@ -185,9 +191,9 @@ export function startNative() {
     if (x.kind === 'azkar') { onAzkar(x.k); location.hash = 'azkar'; return; }
     if (x.kind === 'rem') { location.hash = REM[x.k][2]; return; }
     if (x.kind === 'fast') { location.hash = 'calendar'; return; }
-    if ((x.kind === 'azan' || x.kind === 'iqama') && Date.now() - x.at < 9e5) { S.fired[x.id] = 1; save(); ring(x.kind, x.k, true); }
+    if ((x.kind === 'azan' || x.kind === 'iqama') && Date.now() - x.at < 9e5) { S.fired[x.id] = 1; save(); ring(x.kind, x.k, true, DROID); }
   });
-  NATIVE.App.addListener('resume', async () => { curDay = ''; tick(); autoPlace(); if (S.on && (await NATIVE.LocalNotifications.checkPermissions()).display !== 'granted') toast('Notifications are off for Wardi, so the azan can’t sound'); syncAlerts(true); });
+  NATIVE.App.addListener('resume', async () => { curDay = ''; tick(); autoPlace(); if (S.on && (await NATIVE.LocalNotifications.checkPermissions()).display !== 'granted') toast('Notifications are off for Wardi, so the azan can’t sound'); syncAlerts(!DROID); });
   syncAlerts(true);
 }
 
@@ -291,19 +297,19 @@ async function fromCoords(c, quiet) {
 }
 const getPos = (ok, no, o) => NATIVE ? NATIVE.Geolocation.getCurrentPosition(o).then(ok, no) : navigator.geolocation.getCurrentPosition(ok, no, o);
 // Where iPhone keeps each permission. The iPhone app opens its own page; Safari only has an unofficial link, so the steps are always shown too.
-const IOS = NATIVE || /iPhone|iPad|iPod/.test(navigator.userAgent);
+const IOS = NATIVE && !DROID || /iPhone|iPad|iPod/.test(navigator.userAgent);
 export const STEPS = {
-  loc: NATIVE ? 'In Settings, tap Location and choose While Using the App. Then come back to Wardi.' : 'In Settings, go to Privacy & Security, Location Services, Safari Websites, and choose While Using. Then come back to Wardi.',
-  al: NATIVE ? 'In Settings, tap Notifications and turn on Allow Notifications. Then come back to Wardi.' : 'In Settings, go to Notifications, Wardi, and turn on Allow Notifications. Then come back to Wardi.' };
-export const toSettings = k => IOS ? `<a class="btn primary" data-set="${k}" href="${NATIVE ? 'app-settings:' : k === 'loc' ? 'App-prefs:Privacy&amp;path=LOCATION' : 'App-prefs:NOTIFICATIONS_ID'}">Open Settings</a>` : '';
+  loc: DROID ? 'In Settings, tap Permissions, then Location, and choose Allow only while using the app. Then come back to Wardi.' : NATIVE ? 'In Settings, tap Location and choose While Using the App. Then come back to Wardi.' : 'In Settings, go to Privacy & Security, Location Services, Safari Websites, and choose While Using. Then come back to Wardi.',
+  al: DROID ? 'In Settings, turn on notifications for Wardi. Then come back to Wardi.' : NATIVE ? 'In Settings, tap Notifications and turn on Allow Notifications. Then come back to Wardi.' : 'In Settings, go to Notifications, Wardi, and turn on Allow Notifications. Then come back to Wardi.' };
+export const toSettings = k => DROID ? `<button class="primary" data-set="${k}">Open Settings</button>` : IOS ? `<a class="btn primary" data-set="${k}" href="${NATIVE ? 'app-settings:' : k === 'loc' ? 'App-prefs:Privacy&amp;path=LOCATION' : 'App-prefs:NOTIFICATIONS_ID'}">Open Settings</a>` : '';
 export async function denied(k) { // true when iPhone will not ask again, so only Settings can change it
   try {
-    if (NATIVE) return k === 'loc' ? (await NATIVE.Geolocation.checkPermissions()).location === 'denied' : (await NATIVE.LocalNotifications.checkPermissions()).display === 'denied';
+    if (NATIVE) return k === 'loc' ? (p => p.location === 'denied' && p.coarseLocation !== 'granted')(await NATIVE.Geolocation.checkPermissions()) : (await NATIVE.LocalNotifications.checkPermissions()).display === 'denied';
     return k === 'loc' ? (await navigator.permissions.query({ name: 'geolocation' })).state === 'denied' : 'Notification' in window && Notification.permission === 'denied';
   } catch { return false; }
 }
 let again = null; // what to try once more when the person returns from Settings
-document.addEventListener('click', e => { const a = e.target.closest?.('[data-set]'); if (a) again = a.dataset.set; });
+document.addEventListener('click', e => { const a = e.target.closest?.('[data-set]'); if (!a) return; again = a.dataset.set; if (DROID) NATIVE.Phone.settings({ page: again }).catch(() => {}); });
 document.addEventListener('visibilitychange', () => { if (document.hidden || !again) return; const k = again; again = null; dispatchEvent(new CustomEvent('from-settings', { detail: k })); });
 const blocked = k => openDialog(k === 'loc' ? 'Location is off' : 'Alerts are off', `<p>${STEPS[k]}</p><p id="blk">${toSettings(k)}</p>`);
 addEventListener('from-settings', async e => { const d = $('#dlg'); if (!d.open || !$('#blk')) return; d.close(); if (e.detail === 'loc') locate(); else if (!await askAlerts()) toast('Alerts are on'); });
@@ -336,7 +342,8 @@ export async function autoPlace() {
   if (!S.auto || !S.setup || looking || EMBED || (!NATIVE && !navigator.geolocation)) return;
   looking = true;
   try {
-    let st = NATIVE ? 'granted' : ''; try { st ||= (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
+    let st = NATIVE ? 'granted' : ''; if (DROID) { const p = await NATIVE.Geolocation.checkPermissions(); if (p.location !== 'granted' && p.coarseLocation !== 'granted') return; }
+    try { st ||= (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, away = tz !== S.place.tz && tz !== S.askTz;
     if (st === 'denied' || (st !== 'granted' && !away && Date.now() - S.located < 108e5)) return;
     S.askTz = tz; S.located = Date.now(); save();

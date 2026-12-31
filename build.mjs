@@ -7,3 +7,4 @@ await build({ entryPoints: ['native.js'], bundle: true, format: 'iife', outfile:
 const a = '<script type="module" src="js/app.js">', h = readFileSync('www/index.html', 'utf8');
 if (!h.includes(a)) throw Error('index.html changed');
 writeFileSync('www/index.html', h.replace(/<link rel="manifest"[^>]*>\n/, '').replace(a, '<script src="vendor/native.js"></script>\n' + a));
+cpSync('update.html', 'www/update.html'); // shown when an Android phone's web view is too old

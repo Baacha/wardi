@@ -12547,7 +12547,14 @@
   });
 
   // native.js
-  if (Capacitor.isNativePlatform()) window.WardiNative = { LocalNotifications, Geolocation: Geolocation2, Haptics, App };
+  if (Capacitor.isNativePlatform()) {
+    window.WardiNative = { os: Capacitor.getPlatform(), LocalNotifications, Geolocation: Geolocation2, Haptics, App };
+    if (WardiNative.os === "android") {
+      Object.assign(WardiNative, { Phone: registerPlugin("Wardi"), Bars: SystemBars });
+      SystemBars.setStyle({ style: "DARK", bar: "StatusBar" }).catch(() => {
+      });
+    }
+  }
 })();
 /*! Bundled license information:
 

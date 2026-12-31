@@ -1,5 +1,5 @@
 // Every adjustment in one place. Groups open in place and show their current value when closed.
-import { $, $$, S, save, esc, icon, toast, EMBED, NATIVE, putAudio, getAudio, delAudio, applyTheme, today, addDay, CAN_BUZZ, SWITCH } from './core.js';
+import { $, $$, S, save, esc, icon, toast, EMBED, NATIVE, DROID, putAudio, getAudio, delAudio, applyTheme, today, addDay, CAN_BUZZ, SWITCH } from './core.js';
 import { hij, MONTHS } from './hijri.js';
 import { LANGS } from './i18n.js';
 import { setup, setLang } from './setup.js';
@@ -26,8 +26,8 @@ export async function render(arg) {
   ${EMBED ? '' : grp('perm', 'check', 'Permissions', 'Set up location, compass and alerts', '<button class="wide" id="s-perm">Set up location, compass and alerts</button>')}
   ${grp('place', 'pin', 'Location', `${esc(S.place.name)}, ${S.auto && S.place.src === 'gps' ? 'found automatically' : S.place.src === 'zone' ? 'from your time zone' : S.place.src === 'city' ? 'chosen by you' : S.auto ? 'automatic' : 'chosen by you'}`, `${EMBED ? '' : chk('s-auto', S.auto, 'Find my location automatically', 'Checked each time Wardi opens. It stays on this device.')}<div class="row"><button id="s-place">Choose a city</button>${EMBED ? '' : `<button id="s-gps">${icon('pin')}Update now</button>`}</div>`)}
   ${grp('azan', 'bell', 'Azan', S.on ? `On, ${VOICE[S.voice]}${off ? `, ${off} silenced` : ''}` : 'Off', `
-    <p class="fine">${NATIVE ? 'The alert plays about 28 seconds, the most iPhone allows. Tap it for the full azan. Open Wardi every two days to keep it going. If it is silent, check the ring switch, and allow Wardi in iPhone Settings, Focus, Sleep.' : 'The azan sounds while Wardi is open on your screen. A web app can’t ring once it is closed, so add the times to your calendar for alerts then.'}</p>
-    <div class="row"><button class="${S.on ? '' : 'primary'}" id="s-on">${S.on ? 'Turn azan off' : 'Turn azan on'}</button>${NATIVE ? '' : '<button id="s-ics">Add 30 days to my calendar</button>'}</div>
+    <p class="fine">${DROID ? 'The full azan sounds even when Wardi is closed. Tap the alert or swipe it away to stop it. It follows your phone’s notification volume. If it comes late or not at all, tap Open Settings, then Battery, and choose Unrestricted.' : NATIVE ? 'The alert plays about 28 seconds, the most iPhone allows. Tap it for the full azan. Open Wardi every two days to keep it going. If it is silent, check the ring switch, and allow Wardi in iPhone Settings, Focus, Sleep.' : 'The azan sounds while Wardi is open on your screen. A web app can’t ring once it is closed, so add the times to your calendar for alerts then.'}</p>
+    <div class="row"><button class="${S.on ? '' : 'primary'}" id="s-on">${S.on ? 'Turn azan off' : 'Turn azan on'}</button>${DROID ? '<button data-set="app">Open Settings</button>' : NATIVE ? '' : '<button id="s-ics">Add 30 days to my calendar</button>'}</div>
     <label for="s-v">Azan sound</label>${sel('s-v', S.voice, Object.entries(VOICE).filter(([k]) => k !== 'own' || own.azan))}<div class="row"><button id="s-test">${icon('play')}Hear it</button></div>
     <h3>Prayers with azan</h3>${PRAYERS.map(([k, en]) => chk('s-b-' + k, S.bell[k], en)).join('')}
     <h3>Your own recordings</h3>${rec('azan', 'Azan', 'None added')}${rec('azan-fajr', 'Fajr azan', 'Built-in Fajr azan')}`)}

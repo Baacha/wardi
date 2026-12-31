@@ -3,6 +3,23 @@
   "appName": "Wardi",
   "webDir": "www",
   "backgroundColor": "#fefefe",
-  "ios": { "contentInset": "never" },
-  "plugins": { "LocalNotifications": { "presentationOptions": [] } }
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "presentationOptions": [],
+      "smallIcon": "ic_stat_wardi",
+      "iconColor": "#0a4f97"
+    },
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
+    }
+  },
+  "server": {
+    "errorPath": "update.html"
+  },
+  "android": {
+    "minWebViewVersion": 111
+  }
 }

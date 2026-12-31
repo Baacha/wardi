@@ -5,8 +5,8 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 // Inside a Claude artifact, remote audio, location and service workers are blocked.
 export const EMBED = !!window.claude || /claude/.test(location.hostname);
 
-// Set by native.js inside the iPhone app: notifications, location and haptics.
-export const NATIVE = window.WardiNative || null;
+// Set by native.js inside the iPhone and Android apps: notifications, location and haptics.
+export const NATIVE = window.WardiNative || null, DROID = NATIVE?.os === 'android';
 
 const KEY = 'wird.v1';
 const defaults = {
@@ -38,7 +38,7 @@ delete S.mark;
 // Once, for people who had Wardi before the azan came on by itself.
 if (!S.v) { S.v = 2; if (saved) S.on = true; if ('switch' in HTMLInputElement.prototype && !navigator.vibrate && !NATIVE) S.buzz = false; }
 if (S.v < 3) { S.v = 3; S.lang = 'en'; } // once: everyone starts from English again
-export const applyTheme = () => { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.dataset.theme = S.theme; };
+export const applyTheme = () => { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.dataset.theme = S.theme; NATIVE?.Bars?.setStyle({ bar: 'NavigationBar', style: { dark: 'DARK', light: 'LIGHT' }[S.theme] || 'DEFAULT' }).catch(() => {}); };
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
 const cache = {};

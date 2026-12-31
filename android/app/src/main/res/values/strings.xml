@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Wardi</string>
+    <string name="title_activity_main">Wardi</string>
+    <string name="package_name">app.wardi.daily</string>
+    <string name="custom_url_scheme">app.wardi.daily</string>
+</resources>

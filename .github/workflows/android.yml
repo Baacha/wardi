@@ -1,0 +1,46 @@
+name: Android app
+on:
+  push: { branches: [main, android] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npx cap sync android
+      - run: cd android && ./gradlew --no-daemon assembleDebug assembleRelease
+      - run: mkdir out && cp android/app/build/outputs/apk/debug/app-debug.apk out/Wardi-test.apk && cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/Wardi-unsigned.apk && ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: Wardi-android, path: out }
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { api: [34, 36] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: Wardi-android, path: out }
+      - name: Start an Android phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          (yes || true) | "$T/sdkmanager" --install "$I" emulator platform-tools > /dev/null
+          echo no | "$T/avdmanager" create avd -n w -k "$I" -d pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd w -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 &
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - run: npm i --no-save --ignore-scripts playwright@1 && node android/test.mjs out/Wardi-test.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "phone-${{ matrix.api }}", path: "shots" }

@@ -1,6 +1,6 @@
 // Arabic for children, in the order of the Baghdadi primer: each letter is heard, seen in a word, written with a
 // finger and found in a game; then every mark from fatha to the sun lam, with words, and last sentences. Nothing needs reading: sound and movement lead.
-import { $, $$, S, save, load, icon, toast, EMBED, SILENCE } from './core.js';
+import { $, $$, S, save, load, icon, toast, EMBED, NATIVE, DROID, SILENCE } from './core.js';
 import { pause } from './quran.js';
 let K = null, at = null, run = 0; // run: a new screen or sound cancels what the last one was still doing
 const AR = 'lang="ar" dir="rtl"', wait = ms => new Promise(r => setTimeout(r, ms));
@@ -73,7 +73,7 @@ const sound = c => ready[c[0] + '-' + c[1] + '-' + c[3]] ??= (async () => {
   for (let i = 0; i < x.length; i++) x[i] *= .9 / top * Math.min(1, i / n, (x.length - i) / n);
   return wav(x, R);
 })().catch(e => { delete ready[c[0] + '-' + c[1] + '-' + c[3]]; throw e; });
-const stop = () => { au.pause(); try { speechSynthesis.cancel(); } catch {} };
+const stop = () => { au.pause(); if (DROID) NATIVE.Phone.hush().catch(() => {}); try { speechSynthesis.cancel(); } catch {} };
 async function start(url) { // resolves when it has finished
   au.src = url; await au.play();
   await new Promise(r => { au.onended = au.onerror = r; setTimeout(r, 7000); });
@@ -88,10 +88,11 @@ async function name(i) { // the teacher when online, a recording kept in the app
   try { const u = await sound(K.c.n[i]); if (mine === run) await start(u); }
   catch { if (mine === run) await start(`audio/letters/0${K.l[i][0].codePointAt(0).toString(16)}.mp3`).catch(() => {}); }
 }
-let voice = null;
+let voice = null, mute = false;
 const voices = () => { try { const v = speechSynthesis.getVoices().filter(v => /^ar/i.test(v.lang)); voice = v.find(x => /ar[-_]SA/i.test(x.lang)) || v[0] || null; } catch {} };
 voices(); try { speechSynthesis.addEventListener('voiceschanged', voices); } catch {}
 const say = t => new Promise(r => { // whole words are spoken by the phone's own Arabic voice
+  if (DROID) { setTimeout(r, 6000); return NATIVE.Phone.speak({ text: t, rate: .7 }).then(r, e => { if (e?.code === 'NOVOICE' && !mute) { mute = true; toast('To hear the words, add the Arabic voice in your phone’s text-to-speech settings'); } r(); }); }
   if (!voice) return r();
   const u = new SpeechSynthesisUtterance(t); u.voice = voice; u.lang = voice.lang; u.rate = .7; u.onend = u.onerror = r; setTimeout(r, 5000); speechSynthesis.speak(u);
 });

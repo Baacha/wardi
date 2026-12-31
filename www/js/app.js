@@ -1,4 +1,4 @@
-import { $, $$, S, icon, toast, EMBED, NATIVE, applyTheme } from './core.js';
+import { $, $$, S, icon, toast, EMBED, NATIVE, DROID, applyTheme } from './core.js';
 import * as home from './home.js';
 import * as prayer from './prayer.js';
 import * as quran from './quran.js';
@@ -38,6 +38,10 @@ $('#m-share').onclick = share;
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg' || e.target.closest('[data-close]')) $('#dlg').close(); });
 $('#dlg').addEventListener('close', () => { $('#dlg').onchange = null; });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#alarm').hidden) $('#al-stop').click(); });
+if (DROID) NATIVE.App.addListener('backButton', ({ canGoBack }) => { // the phone's Back closes what is on top first
+  const d = $$('dialog[open]').at(-1); if (!$('#alarm').hidden) return $('#al-stop').click(); if (d) return d.close();
+  if (cur === 'home') return NATIVE.App.minimizeApp(); canGoBack ? history.back() : location.hash = 'home';
+});
 prayer.onPlace(() => { if (['home', 'qibla', 'settings'].includes(cur)) V[cur].render(); });
 prayer.hooks((k, late) => { azkar.show(k); if (!late) toast({ m: 'Time for the morning azkar', e: 'Time for the evening azkar', s: 'Time for the azkar before sleep' }[k]); if (cur === 'azkar') azkar.render(); }, () => { quran.pause(); kids.hush(); });
 prayer.render(); prayer.zonePlace(); show(); prayer.startNative(); prayer.tick();
