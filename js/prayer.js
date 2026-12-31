@@ -159,11 +159,11 @@ export const syncAlerts = force => {
     planned = sig;
   }).catch(() => toast('Your azan alerts couldn’t be set. Close Wardi and open it again.')), 400);
 };
-async function turnOnNative() {
+async function turnOnNative(quiet) {
   const N = NATIVE.LocalNotifications; let p = await N.checkPermissions();
   if (p.display !== 'granted') p = await N.requestPermissions();
   if (p.display === 'granted') return true;
-  toast('Allow notifications for Wardi in iPhone Settings, then try again'); return false;
+  if (!quiet) blocked('al'); return false;
 }
 export function startNative() {
   if (!NATIVE) return;
@@ -277,20 +277,37 @@ async function fromCoords(c, quiet) {
   setPlace({ name: near && best < 60 ? near[0] : 'My location', country: near?.[1] || '', iso: near?.[2] || '', lat: c.latitude, lng: c.longitude, tz, src: 'gps' }, quiet && o.name === near?.[0]);
 }
 const getPos = (ok, no, o) => NATIVE ? NATIVE.Geolocation.getCurrentPosition(o).then(ok, no) : navigator.geolocation.getCurrentPosition(ok, no, o);
+// Where iPhone keeps each permission. The iPhone app opens its own page; Safari only has an unofficial link, so the steps are always shown too.
+const IOS = NATIVE || /iPhone|iPad|iPod/.test(navigator.userAgent);
+export const STEPS = {
+  loc: NATIVE ? 'In Settings, tap Location and choose While Using the App. Then come back to Wardi.' : 'In Settings, go to Privacy & Security, Location Services, Safari Websites, and choose While Using. Then come back to Wardi.',
+  al: NATIVE ? 'In Settings, tap Notifications and turn on Allow Notifications. Then come back to Wardi.' : 'In Settings, go to Notifications, Wardi, and turn on Allow Notifications. Then come back to Wardi.' };
+export const toSettings = k => IOS ? `<a class="btn primary" data-set="${k}" href="${NATIVE ? 'app-settings:' : k === 'loc' ? 'App-prefs:Privacy&amp;path=LOCATION' : 'App-prefs:NOTIFICATIONS_ID'}">Open Settings</a>` : '';
+export async function denied(k) { // true when iPhone will not ask again, so only Settings can change it
+  try {
+    if (NATIVE) return k === 'loc' ? (await NATIVE.Geolocation.checkPermissions()).location === 'denied' : (await NATIVE.LocalNotifications.checkPermissions()).display === 'denied';
+    return k === 'loc' ? (await navigator.permissions.query({ name: 'geolocation' })).state === 'denied' : 'Notification' in window && Notification.permission === 'denied';
+  } catch { return false; }
+}
+let again = null; // what to try once more when the person returns from Settings
+document.addEventListener('click', e => { const a = e.target.closest?.('[data-set]'); if (a) again = a.dataset.set; });
+document.addEventListener('visibilitychange', () => { if (document.hidden || !again) return; const k = again; again = null; dispatchEvent(new CustomEvent('from-settings', { detail: k })); });
+const blocked = k => openDialog(k === 'loc' ? 'Location is off' : 'Alerts are off', `<p>${STEPS[k]}</p><p id="blk">${toSettings(k)}</p>`);
+addEventListener('from-settings', async e => { const d = $('#dlg'); if (!d.open || !$('#blk')) return; d.close(); if (e.detail === 'loc') locate(); else if (!await askAlerts()) toast('Alerts are on'); });
 // Resolves to nothing when it worked, or to the reason it did not.
 export function locate(silent) {
   silent = silent === true; const say = m => { if (!silent) NATIVE ? toast(m) : openDialog('Location', `<p>${m}</p>`); return m; };
   if (!NATIVE && !navigator.geolocation) return Promise.resolve(say('Location isn’t available. Search for your city.'));
   if (!silent) toast('Finding your location…');
-  return new Promise(ok => getPos(async p => { await fromCoords(p.coords, false); ok(); }, e => ok(say(e?.code > 1 ? 'Your location couldn’t be found. Try again near a window.' : NATIVE ? 'Location was not allowed. Search for your city instead.' : 'Open iPhone Settings, Privacy & Security, Location Services, Safari Websites, and choose While Using. Then try again.')), { enableHighAccuracy: true, timeout: 15000, maximumAge: 6e4 }));
+  return new Promise(ok => getPos(async p => { await fromCoords(p.coords, false); ok(); }, async e => { if (NATIVE ? !await denied('loc') : e?.code > 1) return ok(say('Your location couldn’t be found. Try again near a window.')); if (!silent) blocked('loc'); ok(STEPS.loc); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 6e4 }));
 }
 export const alertsState = () => NATIVE ? +!!S.alerts : 'Notification' in window && Notification.permission === 'granted' ? 1 : 0;
 export async function askAlerts() {
   unlock();
-  if (NATIVE) { if (!await turnOnNative()) return 'Allow notifications for Wardi in iPhone Settings, then try again'; S.alerts = 1; S.on = true; save(); syncAlerts(true); return; }
+  if (NATIVE) { if (!await turnOnNative(true)) return STEPS.al; S.alerts = 1; S.on = true; save(); syncAlerts(true); return; }
   if (!('Notification' in window)) return 'Add Wardi to your Home Screen first, then open it from there.';
   try { if (await Notification.requestPermission() === 'granted') return; } catch {}
-  return 'Allow notifications for Wardi in iPhone Settings, then try again';
+  return STEPS.al;
 }
 // Before any permission, the phone's time zone gives a sensible first city.
 export async function zonePlace() {
