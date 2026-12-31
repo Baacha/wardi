@@ -105,6 +105,7 @@ export async function ring(kind, k, preview, still) { // still: the words withou
     <p class="anote">${isAzan ? (S.iqama[k] ? `Iqama ${S.iqama[k]} minutes after the azan` : 'It is time to pray') : 'Stand for prayer'}</p>
     ${callHtml(isAzan ? AZAN(k === 'fajr') : IQAMA(S.asr === 'Hanafi'))}
     <div class="abtn"><button class="primary" id="al-play" hidden>Play sound</button><button id="al-stop">${isAzan ? 'Stop azan' : 'Close'}</button></div></div>`;
+  if (DROID) NATIVE.Phone.hush().catch(() => {});
   el.hidden = false; $('#al-stop').focus(); rang = preview ? 0 : Date.now();
   const close = () => { rang = 0; stopSound(); el.hidden = true; };
   $('#al-stop').onclick = close;
@@ -164,8 +165,9 @@ export function planAlerts(now = Date.now()) {
 }
 // On Android an alert keeps its own number, so renewing the plan never silences one that is sounding.
 const idAt = (at, i) => Math.floor(at / 6e4) * 8 % 2e9 + i % 8;
-const channel = s => 'wardi-' + s.split('.')[0];
-const channels = () => Promise.all([['adhan-makkah.wav', 'Azan from Makkah'], ['adhan-madinah.wav', 'Azan from Madinah'], ['adhan-fajr.wav', 'Fajr azan'], ['chime.wav', 'Iqama and reminders']].map(([s, n]) => NATIVE.LocalNotifications.createChannel({ id: channel(s), name: tr(n), sound: s.replace('-', '_').replace('.wav', '.mp3'), importance: 4, visibility: 1, vibration: true })));
+// The azan's channel has no sound of its own: the app's azan player sounds it whole.
+const channels = () => Promise.all([['wardi-azan', 'Azan'], ['wardi-soft', 'Iqama and reminders', 'chime.mp3']].map(([id, n, sound]) => NATIVE.LocalNotifications.createChannel({ id, name: tr(n), ...(sound ? { sound } : {}), importance: 4, visibility: 1, vibration: true })));
+const forDroid = ({ sound, extra, ...n }) => { const az = extra.kind === 'azan'; return { ...n, channelId: az ? 'wardi-azan' : 'wardi-soft', extra: az ? { ...extra, sound: sound.replace('-', '_').replace('.wav', ''), stop: tr('Stop') } : extra }; };
 let queue = Promise.resolve(), timer, planned = '';
 export const syncAlerts = force => {
   if (!NATIVE) return;
@@ -176,7 +178,7 @@ export const syncAlerts = force => {
     const old = (await N.getPending()).notifications;
     if (old.length) await N.cancel({ notifications: old.map(n => ({ id: n.id })) });
     if (plan.length && DROID) await channels();
-    if (plan.length) await N.schedule({ notifications: DROID ? plan.map(({ sound, ...n }) => ({ ...n, channelId: channel(sound) })) : plan });
+    if (plan.length) await N.schedule({ notifications: DROID ? plan.map(forDroid) : plan });
     planned = sig;
   }).catch(() => toast('Your azan alerts couldn’t be set. Close Wardi and open it again.')), 400);
 };
