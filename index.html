@@ -3,29 +3,28 @@
 <head>
 <meta charset="utf-8">
 <title>Wardi</title>
-<meta name="claude:search" content="A daily worship companion for Muslims. Shows prayer times with azan and iqama, a tasbih bead counter, morning and evening azkar, qibla direction, and the full 604-page Madinah Mushaf with recitation by Sheikh Abdur-Rasheed Sufi. Deep teal and white with tile-red accents.">
+<meta name="claude:search" content="A daily worship companion for Muslims. Shows prayer times with azan and iqama, a tasbih bead counter, morning and evening azkar, qibla direction, and the full 604-page Madinah Mushaf with recitation by Sheikh Abdur-Rasheed Sufi. Deep green, ivory and gold.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0b4a56">
+<meta name="theme-color" content="#0b4a2a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Wardi">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/wardi-192.png">
 <link rel="apple-touch-icon" href="icons/wardi-180.png">
+<link rel="preload" as="image" href="icons/opening.jpg">
 <link rel="stylesheet" href="style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("wird.v1")).theme;if(t&&t!=="auto")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
-<main>
-  <section id="v-prayer" class="view"></section>
-  <section id="v-quran" class="view" hidden></section>
-  <section id="v-tasbih" class="view" hidden></section>
-  <section id="v-azkar" class="view" hidden></section>
-  <section id="v-qibla" class="view" hidden></section>
-</main>
+<div id="splash"><img src="icons/opening.jpg" alt="Wardi"></div>
+<header id="tb"></header>
+<main></main>
 <nav id="tabs" aria-label="Main"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"></dialog>
+<dialog id="menu" aria-label="Menu"></dialog>
 <div id="alarm" role="alertdialog" aria-labelledby="al-title" hidden></div>
 <script src="vendor/adhan.umd.min.js"></script>
 <script src="vendor/magvar.js"></script>

@@ -1,10 +1,10 @@
-import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, ymd, minutesIn, clock, addDay, today, putAudio, getAudio, delAudio } from './core.js';
+import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, ymd, minutesIn, clock, addDay, today, getAudio } from './core.js';
 
 export const PRAYERS = [['fajr', 'Fajr', 'الفجر'], ['dhuhr', 'Dhuhr', 'الظهر'], ['asr', 'Asr', 'العصر'], ['maghrib', 'Maghrib', 'المغرب'], ['isha', 'Isha', 'العشاء']];
 const nameOf = k => PRAYERS.find(p => p[0] === k);
-const METHODS = { MuslimWorldLeague: 'Muslim World League', UmmAlQura: 'Umm al-Qura, Makkah', Egyptian: 'Egyptian General Authority', Karachi: 'University of Islamic Sciences, Karachi', NorthAmerica: 'ISNA, North America', MoonsightingCommittee: 'Moonsighting Committee', Dubai: 'Dubai', Qatar: 'Qatar', Kuwait: 'Kuwait', Singapore: 'Singapore, Malaysia, Indonesia', Turkey: 'Diyanet, Türkiye', Tehran: 'Tehran' };
+export const METHODS = { MuslimWorldLeague: 'Muslim World League', UmmAlQura: 'Umm al-Qura, Makkah', Egyptian: 'Egyptian General Authority', Karachi: 'University of Islamic Sciences, Karachi', NorthAmerica: 'ISNA, North America', MoonsightingCommittee: 'Moonsighting Committee', Dubai: 'Dubai', Qatar: 'Qatar', Kuwait: 'Kuwait', Singapore: 'Singapore, Malaysia, Indonesia', Turkey: 'Diyanet, Türkiye', Tehran: 'Tehran' };
 const BY_COUNTRY = { SA: 'UmmAlQura', YE: 'UmmAlQura', BH: 'UmmAlQura', OM: 'UmmAlQura', EG: 'Egyptian', SD: 'Egyptian', LY: 'Egyptian', SO: 'Egyptian', DJ: 'Egyptian', ER: 'Egyptian', PK: 'Karachi', IN: 'Karachi', BD: 'Karachi', AF: 'Karachi', US: 'NorthAmerica', CA: 'NorthAmerica', GB: 'MoonsightingCommittee', IE: 'MoonsightingCommittee', AE: 'Dubai', QA: 'Qatar', KW: 'Kuwait', SG: 'Singapore', MY: 'Singapore', ID: 'Singapore', BN: 'Singapore', TR: 'Turkey', IR: 'Tehran' };
-const methodName = () => S.method === 'auto' ? BY_COUNTRY[S.place.iso] || 'MuslimWorldLeague' : S.method;
+export const methodName = () => S.method === 'auto' ? BY_COUNTRY[S.place.iso] || 'MuslimWorldLeague' : S.method;
 
 export function timesFor(day) { // day: YYYY-MM-DD in the place's own calendar
   const [y, m, d] = day.split('-').map(Number), c = new adhan.Coordinates(S.place.lat, S.place.lng);
@@ -151,12 +151,12 @@ export function startNative() {
     if (x.kind === 'azkar') { onAzkar(x.k); location.hash = 'azkar'; return; }
     if ((x.kind === 'azan' || x.kind === 'iqama') && Date.now() - x.at < 9e5) { S.fired[x.id] = 1; save(); ring(x.kind, x.k, true); }
   });
-  NATIVE.App.addListener('resume', async () => { curDay = ''; tick(); if (S.on && (await NATIVE.LocalNotifications.checkPermissions()).display !== 'granted') toast('Notifications are off for Wardi, so the azan can’t sound'); syncAlerts(true); });
+  NATIVE.App.addListener('resume', async () => { curDay = ''; tick(); autoPlace(); if (S.on && (await NATIVE.LocalNotifications.checkPermissions()).display !== 'granted') toast('Notifications are off for Wardi, so the azan can’t sound'); syncAlerts(true); });
   syncAlerts(true);
 }
 
 // --- view --------------------------------------------------------------
-const hijri = d => { try { const x = new Date(+d + S.hijri * 864e5); return new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura', { timeZone: S.place.tz, day: 'numeric', month: 'long', year: 'numeric' }).format(x); } catch { return ''; } };
+export const hijri = d => { try { const x = new Date(+d + S.hijri * 864e5); return new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura', { timeZone: S.place.tz, day: 'numeric', month: 'long', year: 'numeric' }).format(x); } catch { return ''; } };
 let T;
 function sky() { // the sun's height through the day, with the five prayers on it
   const w = 720, h = 210, tz = S.place.tz, noon = minutesIn(T.dhuhr, tz), x = m => m / 1440 * w;
@@ -165,49 +165,46 @@ function sky() { // the sun's height through the day, with the five prayers on i
   const pts = PRAYERS.map(([k, en]) => { const m = minutesIn(T[k], tz); return `<circle cx="${x(m)}" cy="${y(m)}" r="6" class="pt" data-k="${k}"/><text x="${Math.min(w - 26, Math.max(26, x(m)))}" y="${y(m) + (k === 'dhuhr' ? 26 : k === 'isha' && Math.abs(minutesIn(T.isha, tz) - minutesIn(T.maghrib, tz)) < 100 ? 30 : -14)}" text-anchor="${k === 'fajr' ? 'end' : k === 'asr' ? 'start' : k === 'maghrib' ? 'start' : 'middle'}" dx="${k === 'fajr' ? -8 : k === 'asr' || k === 'maghrib' ? 6 : 0}">${en}</text>`; }).join('');
   return `<svg class="sky" viewBox="0 0 ${w} ${h}" role="img" aria-label="The sun's path today with the five prayers"><defs><clipPath id="up"><rect width="${w}" height="${hor}"/></clipPath></defs><path d="${d}L${w} ${h}L0 ${h}Z" class="day" clip-path="url(#up)"/><path d="${d}" class="arc"/><path d="M0 ${hor}H${w}" class="hor"/>${pts}<circle id="sun" r="13"/></svg>`;
 }
+export async function toggleAzan() {
+  if (NATIVE && !S.on && !await turnOnNative()) return render();
+  S.on = !S.on; save();
+  if (S.on) { await unlock(); if (!EMBED && !NATIVE && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission().catch(() => {}); }
+  toast(!S.on ? 'Azan is off' : NATIVE ? 'Azan is on' : 'Azan is on while Wardi is open'); render();
+}
+export const preview = kind => ring(kind, nextPrayer(new Date()).k, true);
 export function render() {
   const day = today(); T = timesFor(day);
   const now = new Date(), v = $('#v-prayer');
   v.innerHTML = `<div class="hero"><div class="wrap">
-    <div class="top"><button class="ghost" id="p-place">${icon('pin')}<span>${esc(S.place.name)}</span></button><button class="ghost icon" id="p-set" aria-label="Prayer settings">${icon('gear')}</button></div>
+    <div class="top"><button class="ghost" id="p-place">${icon('pin')}<span>${esc(S.place.name)}</span></button><a class="btn ghost" href="#qibla">${icon('qibla')}Qibla</a></div>
     <div class="now"><p id="p-label"></p><h1 id="p-next"></h1><p id="p-count" class="num"></p></div>
     ${sky()}
     <p class="date">${now.toLocaleDateString(undefined, { timeZone: S.place.tz, weekday: 'long', day: 'numeric', month: 'long' })}<span>${hijri(now)}</span></p></div></div>
   <div class="wrap">
-    ${S.place.sample ? `<div class="note"><p>These times are for Makkah. Set your own place to get yours.</p><button class="primary" id="p-place2">Set my location</button></div>` : ''}
+    ${S.place.src === 'sample' || S.place.src === 'zone' ? `<div class="note"><p>${S.place.src === 'zone' ? `Using ${esc(S.place.name)}, from your phone’s time zone. Allow location for exact times.` : 'These times are for Makkah. Set your own place to get yours.'}</p><button class="primary" id="p-place2">Set my location</button></div>` : ''}
     <ul class="times">${PRAYERS.map(([k, en, ar]) => row(k, en, ar)).join('')}</ul>
     <p class="fine">Sunrise ${clock(T.sunrise, S.place.tz)}. ${METHODS[methodName()]} method, ${S.asr === 'Hanafi' ? 'Hanafi' : 'standard'} Asr. Check against your local mosque.</p>
-    <div class="cards"><section><h2>Azan on this device</h2><p>${NATIVE ? (S.on ? 'On, even when Wardi is closed. The alert plays about 28 seconds, the most iPhone allows. Tap it for the full azan. Open Wardi at least once a week to keep it going.' : 'Turn it on to hear the azan at each prayer time, even when Wardi is closed, with your iqama and azkar reminders.') : S.on ? 'On. Keep Wardi open and the azan and iqama will sound on time.' : 'Turn it on, then leave Wardi open to hear the azan and iqama at their times.'}</p>
-      <div class="row"><button class="${S.on ? '' : 'primary'}" id="p-on">${S.on ? 'Turn off' : 'Turn on azan'}</button><button id="p-test">Hear the azan</button><button id="p-iq">Preview iqama</button></div></section>
-    ${NATIVE ? `<section><h2>If the azan is silent</h2><p>iPhone mutes alerts when the ring switch is on silent. For Fajr, open iPhone Settings, Focus, Sleep, and allow Wardi.</p></section></div></div>` : `<section><h2>Alerts when Wardi is closed</h2><p>A web app can’t ring once it is closed. Put the next 30 days of prayers and azkar in your phone’s calendar and it will alert you instead.</p>
-      <div class="row"><button id="p-ics">Add to my calendar</button></div></section></div></div>`}`;
-  $('#p-place').onclick = placeDialog; $('#p-place2')?.addEventListener('click', placeDialog); $('#p-set').onclick = settings;
-  $('#p-on').onclick = async () => {
-    if (NATIVE && !S.on && !await turnOnNative()) return;
-    S.on = !S.on; save();
-    if (S.on) { await unlock(); if (!EMBED && !NATIVE && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission().catch(() => {}); toast(NATIVE ? 'Azan is on' : 'Azan is on while Wardi is open'); }
-    render();
-  };
-  $('#p-test').onclick = () => ring('azan', nextPrayer(new Date()).k, true);
-  $('#p-iq').onclick = () => ring('iqama', nextPrayer(new Date()).k, true);
-  $('#p-ics')?.addEventListener('click', exportIcs);
+    <div class="note azn"><p>${S.on ? `<b>The azan is on.</b> ${NATIVE ? 'It sounds even when Wardi is closed.' : 'It sounds while Wardi is open on your screen.'}` : '<b>The azan is off.</b> Turn it on to hear it at each prayer.'}</p><div class="row">${S.on ? '' : '<button class="primary" id="p-on">Turn on</button>'}<a class="btn" href="#settings/azan">Azan settings</a></div></div></div>`;
+  $('#p-place').onclick = placeDialog; $('#p-place2')?.addEventListener('click', placeDialog);
+  $('#p-on')?.addEventListener('click', toggleAzan);
   $$('[data-bell]', v).forEach(b => b.onclick = () => { const k = b.dataset.bell; S.bell[k] = S.bell[k] ? 0 : 1; save(); render(); toast(`${nameOf(k)[1]} azan ${S.bell[k] ? 'on' : 'off'}`); });
   live(now); syncAlerts();
 }
 const row = (k, en, ar) => `<li data-k="${k}"><span class="pn">${en}<i lang="ar">${ar}</i></span><span class="iq">${S.iqama[k] ? `Iqama <span>${clock(new Date(+T[k] + S.iqama[k] * 6e4), S.place.tz)}</span>` : ''}</span><time class="num">${clock(T[k], S.place.tz)}</time><button class="icon" data-bell="${k}" aria-pressed="${!!S.bell[k]}" aria-label="${en} azan">${icon(S.bell[k] ? 'bell' : 'belloff')}</button></li>`;
+export function cue(now) { // what is coming next: a prayer, or the iqama of the one just called
+  T ??= timesFor(today());
+  const n = nextPrayer(now), i = PRAYERS.find(([k]) => S.iqama[k] && now >= T[k] && now < +T[k] + S.iqama[k] * 6e4);
+  const at = i ? +T[i[0]] + S.iqama[i[0]] * 6e4 : +n.at, s = Math.max(0, Math.ceil((at - now) / 1000)), f = x => String(x).padStart(2, '0');
+  return { k: i ? i[0] : n.k, en: i ? i[1] : n.en, at: new Date(at), label: i ? 'Iqama for' : 'Next prayer', left: `in ${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${f(Math.floor(s / 60) % 60)}:${f(s % 60)}` };
+}
 function live(now) {
   if (!T || !$('#sun')) return;
-  const n = nextPrayer(now), tz = S.place.tz;
-  const iqNow = PRAYERS.find(([k]) => S.iqama[k] && now >= T[k] && now < +T[k] + S.iqama[k] * 6e4);
-  const at = iqNow ? +T[iqNow[0]] + S.iqama[iqNow[0]] * 6e4 : +n.at, s = Math.max(0, Math.ceil((at - now) / 1000));
-  const f = x => String(x).padStart(2, '0');
-  $('#p-label').textContent = iqNow ? 'Iqama for' : 'Next prayer'; $('#p-next').textContent = iqNow ? iqNow[1] : n.en;
-  $('#p-count').textContent = `in ${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${f(Math.floor(s / 60) % 60)}:${f(s % 60)}`;
+  const c = cue(now), tz = S.place.tz;
+  $('#p-label').textContent = c.label; $('#p-next').textContent = c.en; $('#p-count').textContent = c.left;
   const m = minutesIn(now, tz), noon = minutesIn(T.dhuhr, tz), sun = $('#sun');
   sun.setAttribute('cx', m / 1440 * 720); sun.setAttribute('cy', 108 - 84 * Math.cos((m - noon) / 720 * Math.PI));
   sun.classList.toggle('night', now < T.sunrise || now > T.maghrib);
-  const hot = iqNow ? iqNow[0] : n.k;
-  $$('.times li').forEach(l => l.classList.toggle('next', l.dataset.k === hot));
+  $$('.times li').forEach(l => l.classList.toggle('next', l.dataset.k === c.k));
 }
 
 // --- calendar file -----------------------------------------------------
@@ -221,7 +218,7 @@ export function buildIcs(days = 30) {
   }
   L.push('END:VCALENDAR'); return L.join('\r\n') + '\r\n';
 }
-async function exportIcs() {
+export async function exportIcs() {
   const text = buildIcs(), name = 'wardi-prayer-times.ics';
   if (EMBED) {
     const d = await window.claude?.use?.('downloads');
@@ -239,16 +236,33 @@ async function exportIcs() {
 // --- place & settings --------------------------------------------------
 const km = (a, b, c, d) => { const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
 let placeChanged = () => {}; export const onPlace = f => placeChanged = f;
-function setPlace(p) { S.place = p; save(); closeDialog(); render(); placeChanged(); toast(`Times set for ${p.name}`); }
+function setPlace(p, quiet) { S.place = p; save(); if ($('#dlg').open) closeDialog(); T = null; render(); placeChanged(); if (!quiet) toast(`Times set for ${p.name}`); }
+async function fromCoords(c, quiet) {
+  let near = null, best = 1e9;
+  try { for (const x of await load('cities')) { const d = km(c.latitude, c.longitude, x[3], x[4]); if (d < best) { best = d; near = x; } } } catch {}
+  const o = S.place, tz = Intl.DateTimeFormat().resolvedOptions().timeZone; S.located = Date.now(); S.auto = true; save();
+  if (quiet && o.src === 'gps' && o.tz === tz && km(o.lat, o.lng, c.latitude, c.longitude) < 3) return;
+  setPlace({ name: near && best < 60 ? near[0] : 'My location', country: near?.[1] || '', iso: near?.[2] || '', lat: c.latitude, lng: c.longitude, tz, src: 'gps' }, quiet && o.name === near?.[0]);
+}
+const getPos = (ok, no, o) => NATIVE ? NATIVE.Geolocation.getCurrentPosition(o).then(ok, no) : navigator.geolocation.getCurrentPosition(ok, no, o);
 export function locate() {
   if (!NATIVE && !navigator.geolocation) return toast('Location isn’t available. Search for your city.');
   toast('Finding your location…');
-  const get = NATIVE ? (ok, no, o) => NATIVE.Geolocation.getCurrentPosition(o).then(ok, no) : (ok, no, o) => navigator.geolocation.getCurrentPosition(ok, no, o);
-  get(async ({ coords: c }) => {
-    let near = null, best = 1e9;
-    try { for (const x of await load('cities')) { const d = km(c.latitude, c.longitude, x[3], x[4]); if (d < best) { best = d; near = x; } } } catch {}
-    setPlace({ name: near && best < 60 ? near[0] : 'My location', country: near?.[1] || '', iso: near?.[2] || '', lat: c.latitude, lng: c.longitude, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-  }, () => toast('Location was not allowed. Search for your city instead.'), { enableHighAccuracy: true, timeout: 15000 });
+  getPos(p => fromCoords(p.coords), () => toast('Location was not allowed. Search for your city instead.'), { enableHighAccuracy: true, timeout: 15000 });
+}
+// Before any permission, the phone's time zone gives a sensible first city.
+export async function zonePlace() {
+  if (S.place.src !== 'sample' || !S.auto) return;
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, same = {};
+  const is = z => same[z] ??= z === tz || (() => { try { return new Intl.DateTimeFormat('en', { timeZone: z }).resolvedOptions().timeZone === tz; } catch { return false; } })();
+  try { const x = (await load('cities')).find(c => is(c[5])); if (x && S.place.src === 'sample') setPlace({ name: x[0], country: x[1], iso: x[2], lat: x[3], lng: x[4], tz: x[5], src: 'zone' }, true); } catch {}
+}
+// Runs on every start. Browsers that would ask again each time are asked at most twice a day.
+export async function autoPlace() {
+  if (!S.auto || EMBED || (!NATIVE && !navigator.geolocation)) return;
+  let st = NATIVE ? 'granted' : ''; try { st ||= (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
+  if (st === 'denied' || (st !== 'granted' && Date.now() - S.located < 432e5)) return;
+  getPos(p => fromCoords(p.coords, true), () => { S.located = Date.now(); save(); }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 6e5 });
 }
 export async function placeDialog() {
   const d = openDialog('Your location', `${EMBED ? '' : `<button class="primary wide" id="d-gps">${icon('pin')}Use my location</button>`}<label for="d-city">Search for a city</label><input id="d-city" type="search" autocomplete="off" placeholder="London, Kano, Jakarta"><ul class="pick" id="d-list"></ul>`);
@@ -260,30 +274,5 @@ export async function placeDialog() {
     $('#d-list').innerHTML = hits.map(c => `<li><button data-i="${C.indexOf(c)}"><b>${esc(c[0])}</b><span>${esc(c[1])}</span></button></li>`).join('') || '<li class="fine">No city by that name. Try the nearest large town.</li>';
   };
   inp.oninput = draw; draw();
-  $('#d-list').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const c = C[b.dataset.i]; setPlace({ name: c[0], country: c[1], iso: c[2], lat: c[3], lng: c[4], tz: c[5] }); };
-}
-async function settings() {
-  const own = { azan: !!await getAudio('azan'), 'azan-fajr': !!await getAudio('azan-fajr'), iqama: !!await getAudio('iqama') };
-  const sel = (id, v, o) => `<select id="${id}">${o.map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('')}</select>`;
-  const num = (id, v, l) => `<label class="line" for="${id}">${l}<span><input id="${id}" type="number" inputmode="numeric" min="0" max="180" value="${v}"> min</span></label>`;
-  const rec = (k, l, none) => `<div class="line"><span>${l}<small>${own[k] ? 'Your recording' : none}</small></span><span class="row"><label class="btn">Choose file<input type="file" accept="audio/*" data-rec="${k}"></label>${own[k] ? `<button data-del="${k}">Remove</button>` : ''}</span></div>`;
-  const d = openDialog('Prayer settings', `
-    <h3>Calculation</h3><label for="s-m">Method</label>${sel('s-m', S.method, [['auto', `Automatic for ${esc(S.place.country || 'your area')}`], ...Object.entries(METHODS)])}
-    <label for="s-a">Asr</label>${sel('s-a', S.asr, [['Shafi', 'Standard (Shafi‘i, Maliki, Hanbali)'], ['Hanafi', 'Hanafi']])}
-    <label for="s-h">Hijri date</label>${sel('s-h', String(S.hijri), [['-2', '2 days earlier'], ['-1', '1 day earlier'], ['0', 'Umm al-Qura calendar'], ['1', '1 day later'], ['2', '2 days later']])}
-    <h3>Iqama, minutes after the azan</h3>${PRAYERS.map(([k, en]) => num('s-i-' + k, S.iqama[k], en)).join('')}<p class="fine">Set 0 for no iqama.</p>
-    <h3>Azan sound</h3><label for="s-v">Azan</label>${sel('s-v', S.voice, [['adhan-makkah', 'Makkah'], ['adhan-madinah', 'Madinah'], ...(own.azan ? [['own', 'My recording']] : [])])}
-    ${rec('azan', 'Azan recording', 'None added')}${rec('azan-fajr', 'Fajr azan recording', 'Built-in Fajr azan')}${rec('iqama', 'Iqama recording', 'A soft chime, with the words on screen')}
-    <h3>Azkar reminders</h3><label class="line">Morning<input type="checkbox" id="s-m-on"${S.azkarOn.m ? ' checked' : ''}></label>${num('s-m-t', S.azkarAfter.m, 'After Fajr')}
-    <label class="line">Evening<input type="checkbox" id="s-e-on"${S.azkarOn.e ? ' checked' : ''}></label>${num('s-e-t', S.azkarAfter.e, 'After Asr')}`);
-  d.onchange = async e => {
-    const t = e.target, id = t.id, n = Math.min(180, Math.max(0, parseInt(t.value) || 0));
-    if (t.dataset.rec) { const f = t.files[0]; if (!f) return; try { await putAudio(t.dataset.rec, f); if (t.dataset.rec === 'azan') S.voice = 'own'; save(); toast('Recording saved on this device'); } catch { toast('That file couldn’t be saved'); } return settings(); }
-    if (id === 's-m') S.method = t.value; else if (id === 's-a') S.asr = t.value; else if (id === 's-h') S.hijri = +t.value; else if (id === 's-v') S.voice = t.value;
-    else if (id.startsWith('s-i-')) S.iqama[id.slice(4)] = t.value = n;
-    else if (id === 's-m-on') S.azkarOn.m = +t.checked; else if (id === 's-e-on') S.azkarOn.e = +t.checked;
-    else if (id === 's-m-t') S.azkarAfter.m = t.value = n; else if (id === 's-e-t') S.azkarAfter.e = t.value = n;
-    save(); render();
-  };
-  $$('[data-del]', d).forEach(b => b.onclick = async () => { await delAudio(b.dataset.del); if (b.dataset.del === 'azan' && S.voice === 'own') S.voice = 'adhan-makkah'; save(); settings(); });
+  $('#d-list').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const c = C[b.dataset.i]; S.auto = false; setPlace({ name: c[0], country: c[1], iso: c[2], lat: c[3], lng: c[4], tz: c[5], src: 'city' }); };
 }
