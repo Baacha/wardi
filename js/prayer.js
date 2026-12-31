@@ -63,7 +63,7 @@ async function notify(title, body, tag) {
   try {
     if (Notification.permission !== 'granted') return;
     const r = await navigator.serviceWorker?.getRegistration();
-    r ? r.showNotification(title, { body, tag, icon: 'icons/icon-192.png', vibrate: [300, 150, 300] }) : new Notification(title, { body, tag });
+    r ? r.showNotification(title, { body, tag, icon: 'icons/wardi-192.png', vibrate: [300, 150, 300] }) : new Notification(title, { body, tag });
   } catch {}
 }
 const stopSound = () => { for (const a of [azan, iq]) a.pause(); };
