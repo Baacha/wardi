@@ -14,6 +14,7 @@ def one(a):
     json.dump({'lo': lo, 'hi': hi, 'open': op, 'dur': dur, 's': S}, open(o, 'w')); print(s, i, ALL[lo], ALL[hi - 1], 'found', len(S), '/', hi - lo, 'opening', op, flush=True)
 def jobs(s, d, out):
     L = [(i, x) for i, x in enumerate(json.load(open('/tmp/claude-0/s/719146163574/scratchpad/asr/src.json'))[s]['l']) if x[1]]; J = []
+    L.sort(key=lambda a: IX[f'{a[1][1]}:{a[1][2]}'])
     for j, (i, x) in enumerate(L):
         lo = IX[f'{x[1]}:{x[2]}']; hi = IX[f'{L[j+1][1][1]}:{L[j+1][1][2]}'] if j + 1 < len(L) else len(ALL)
         J.append((s, i, lo, hi, d, out))

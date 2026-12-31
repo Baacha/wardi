@@ -9,6 +9,9 @@ for s in src:
     for f in glob.glob(f'{d}/{s}-*.json'):
         i = int(re.search(r'-(\d+)\.json', f)[1]); x = json.load(open(f)); keys = ALL[x['lo']:x['hi']]; S = x['s']
         if not S: continue
+        o = [k for k in keys if k in S]
+        for a, b in zip(o, o[1:]): # only recited, then explained with the next verse
+            if a in S and b in S and S[b][0] - S[a][0] < 8 and a.split(':')[0] == b.split(':')[0]: del S[b]
         found = [k for k in keys if k in S]; end = {k: (S[found[j + 1]][0] if j + 1 < len(found) else x['dur']) for j, k in enumerate(found)}
         G = {k: [k] for k in found}; cur = None; wait = []
         for k in keys:
