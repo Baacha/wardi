@@ -1,0 +1,31 @@
+# mk.py <segdir> [outdir]: data/tafsir.json + data/tv-<sheikh>.json from the starts found
+import json, glob, os, re, sys, statistics as st
+from build import ALL
+d = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '/home/user/wardi-app-src/data/'
+src = json.load(open('/tmp/claude-0/s/719146163574/scratchpad/asr/src.json')); T = {}
+def put(o, n): json.dump(o, open(os.path.join(out, n), 'w'), ensure_ascii=False, separators=(',', ':'))
+for s in src:
+    V = {}; own = grp = 0; D = []; B = []
+    for f in glob.glob(f'{d}/{s}-*.json'):
+        i = int(re.search(r'-(\d+)\.json', f)[1]); x = json.load(open(f)); keys = ALL[x['lo']:x['hi']]; S = x['s']
+        if not S: continue
+        found = [k for k in keys if k in S]; end = {k: (S[found[j + 1]][0] if j + 1 < len(found) else x['dur']) for j, k in enumerate(found)}
+        G = {k: [k] for k in found}; cur = None; wait = []
+        for k in keys:
+            if k in S: cur = k; G[k] = wait + G[k] if wait and wait[0].split(':')[0] == k.split(':')[0] else G[k]; wait = []
+            elif cur and cur.split(':')[0] == k.split(':')[0]: G[cur].append(k)
+            else:
+                if wait and wait[0].split(':')[0] != k.split(':')[0]: wait = []
+                wait.append(k); cur = None
+        for k, g in G.items():
+            n = [int(q.split(':')[1]) for q in g]; a = S[k][0]; b = end[k]; r = [i, round(a, 1), round(b, 1)] + ([min(n), max(n)] if len(g) > 1 else [])
+            for q in g: V[q] = r
+            own += len(g) == 1; grp += len(g) if len(g) > 1 else 0; D.append(b - a); B.append(len(g))
+    A = []
+    for k in ALL:
+        c, n = map(int, k.split(':'))
+        if n == 1: A.append([])
+        A[c - 1].append(V.get(k, 0))
+    T[s] = {'base': src[s]['base'], 'f': [x[0] for x in src[s]['l']]}; put(A, f'tv-{s}.json')
+    if D: print(s, 'on their own', own, 'in groups', grp, 'none', sum(k not in V for k in ALL), 'median s', round(st.median(D)), 'under 6s', sum(x < 6 for x in D), 'over 15 min', sum(x > 900 for x in D), 'largest group', max(B))
+put(T, 'tafsir.json')

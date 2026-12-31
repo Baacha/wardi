@@ -8,12 +8,12 @@ export const QARI = {
 };
 export const TAFSIR = { dirir: 'Sheikh Mohamed Omar Dirir', faruq: 'Sheikh Omar Faruq' };
 if (!QARI[S.qari]) S.qari = 'sufi'; if (!TAFSIR[S.sheikh]) S.sheikh = 'dirir';
-// The bar plays one of two things: a surah by the chosen qari, or a lesson of Somali tafsir.
+// The bar plays one of two things: a surah by the chosen qari, or the Somali tafsir of one verse.
 const taf = () => S.kind === 'tafsir', set = () => S.qari === 'sufi' ? `sufi-${S.riwaya}` : S.qari;
 const who = () => taf() ? TAFSIR[S.sheikh] : QARI[S.qari][0];
-const url = (n = S.track) => taf() ? TAF[S.sheikh].base + encodeURIComponent(TAF[S.sheikh].l[S.lesson][0]) : `${HOST}${QARI[S.qari][1]}/${S.qari === 'sufi' ? RIWAYAT[S.riwaya][1] : 'r1'}/${String(n).padStart(3, '0')}.mp3`;
+const url = (n = S.track) => taf() ? TAF[S.sheikh].base + encodeURIComponent(TAF[S.sheikh].f[seg()[0]]) : `${HOST}${QARI[S.qari][1]}/${S.qari === 'sufi' ? RIWAYAT[S.riwaya][1] : 'r1'}/${String(n).padStart(3, '0')}.mp3`;
 // Surahs the person has loaded from their own files, kept on this device.
-const own = new Set(), key = (n = S.track) => taf() ? `taf-${S.sheikh}-${S.lesson}` : `${set()}-${n}`;
+const own = new Set(), key = (n = S.track) => taf() ? `taf-${S.sheikh}-${S.tv}` : `${set()}-${n}`;
 let blobUrl = null, loaded = '', TAF = null, tim = null, timKey = '';
 const canPlay = () => !EMBED || own.has(key());
 let M, SUR, JUZ, built = false, fonts = {};
@@ -105,7 +105,11 @@ function index() {
 const mm = s => Number.isFinite(s) ? `${s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–:––';
 const pos = () => taf() ? S.tpos : S.pos, setPos = x => { taf() ? S.tpos = x : S.pos = x; };
 export const pause = () => au.pause();
-const loadTafsir = async () => TAF ??= await load('tafsir');
+const loadTafsir = async () => { const k = S.sheikh, [f, v] = await Promise.all([load('tafsir'), load('tv-' + k)]); f[k].v = v; TAF = f; };
+// The sheikhs teach in recordings of about an hour. For each verse: which recording, the second its tafsir
+// begins and ends, and, where he explains a few verses together, the first and last of them.
+const seg = (v = S.tv) => { const [s, n] = v.split(':'); return TAF?.[S.sheikh]?.v?.[s - 1]?.[n - 1] || null; };
+const tafName = () => { const [s, n] = S.tv.split(':'), g = seg(); return `${tr(SUR[s - 1][0])} ${g && g[3] ? `${g[3]}–${g[4]}` : n}`; };
 // Where each verse of the surah starts, in seconds; the last value is where the surah ends.
 async function timing() {
   const k = `${set()}-${S.track}`; if (timKey === k) return tim; let t = null;
@@ -116,63 +120,64 @@ let run = 0, primed = false;
 // Fetched ahead, so that sound starts within the tap itself.
 const ready = () => { load('t-' + set()).catch(() => {}); loadTafsir().catch(() => {}); };
 async function play(n, ayah = 0) { // n: another surah; ayah: start from this verse
-  const my = ++run; au.pause(); now = null; loaded = '';
+  const my = ++run; loaded = ''; au.pause(); now = null;
   if (!primed) { primed = true; au.src = SILENCE; au.play().catch(() => {}); } // iPhone ties sound to the tap, even if a list is still loading
   if (n) { S.kind = 'quran'; S.track = n; S.pos = 0; }
   const wait = []; if (taf()) wait.push(loadTafsir()); else wait.push(timing()); // iPhone still counts this as part of the tap
   let t; try { [t] = await Promise.all(wait); } catch { return fail(); }
   if (my !== run) return;
+  if (taf() && !seg()) { bar(); return toast('This sheikh’s recordings have no tafsir for this verse'); }
   if (ayah > 1) { if (t) S.pos = t[ayah - 1]; else toast('This recording can’t start from a verse, so it plays from the start of the surah'); }
   save(); mode(false); const k = key(), mine = own.has(k) ? await getAudio(k) : null; if (my !== run) return;
   if (!mine && EMBED) return bar();
   if (blobUrl) URL.revokeObjectURL(blobUrl); blobUrl = mine ? URL.createObjectURL(mine) : null;
   loaded = k; au.src = blobUrl || url(); au.playbackRate = S.rate; bar();
-  const from = pos(); if (from > .5) {
+  const from = taf() ? seg()[1] + S.tpos : pos(); if (from > .5) {
     const seek = () => { if (my === run && Math.abs(au.currentTime - from) > 1.5) au.currentTime = from; };
     au.addEventListener('loadedmetadata', seek, { once: true }); au.addEventListener('playing', seek, { once: true }); // some iPhones drop the first one
   }
   try { await au.play(); } catch (e) { if (e.name !== 'AbortError' && my === run) fail(); }
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: title(), artist: who(), album: taf() ? 'Tafsir' : S.qari === 'sufi' ? RIWAYAT[S.riwaya][0] : RIWAYAT.hafs[0], artwork: [{ src: 'icons/wardi-512.png', sizes: '512x512', type: 'image/png' }] });
 }
-// Tafsir comes in lessons of about an hour. Each one runs up to the verse before the next begins.
-const lessonOf = (s, n) => { const l = TAF[S.sheikh].l; let i = 0; l.forEach((x, k) => { if (x[1] && x[1] * 1000 + x[2] <= s * 1000 + n) i = k; }); return i; };
-function span(i) {
-  const l = TAF[S.sheikh].l, a = l[i], b = l[i + 1]; if (!a[1]) return 'Closing lesson';
-  let [s, n] = b?.[1] ? [b[1], b[2] - 1] : [114, 6]; if (!n) n = SUR[--s - 1][3];
-  return a[1] === s ? `${tr(SUR[s - 1][0])} ${a[2]}–${n}` : `${tr(SUR[a[1] - 1][0])} ${a[2]} – ${tr(SUR[s - 1][0])} ${n}`;
-}
-async function playTafsir(s, n) {
-  S.kind = 'tafsir'; au.pause(); try { await loadTafsir(); } catch { return toast('The tafsir list didn’t load. Check your connection.'); }
-  const i = lessonOf(s, n); if (i !== S.lesson || !(S.tpos > 3)) { S.lesson = i; S.tpos = 0; } play();
-}
-const title = () => taf() ? (TAF ? span(S.lesson) : 'Tafsir') : `Surah ${SUR[S.track - 1][0]}`;
+async function playTafsir(s, n) { S.kind = 'tafsir'; S.tv = `${s}:${n}`; S.tpos = 0; play(); }
+const title = () => taf() ? tafName() : `Surah ${SUR[S.track - 1][0]}`;
 const fail = () => { const m = $('#a-t'); if (m) m.textContent = navigator.onLine ? 'It didn’t load. Try again in a moment.' : 'You’re offline. Listening needs a connection.'; };
 async function kind(k) { // Quran or tafsir in the bar
   if (S.kind === k) return; au.pause(); au.removeAttribute('src'); now = null; paint(); S.kind = k;
-  if (k === 'tafsir') { try { await loadTafsir(); } catch { S.kind = 'quran'; return toast('The tafsir list didn’t load. Check your connection.'); } const v = $('.mpage [data-v]')?.dataset.v.split(':').map(Number); if (v && !(S.tpos > 3)) { S.lesson = lessonOf(...v); } }
+  if (k === 'tafsir') { try { await loadTafsir(); } catch { S.kind = 'quran'; return toast('The tafsir list didn’t load. Check your connection.'); } const v = $('.mpage [data-v]')?.dataset.v; if (v && !$(`.mpage [data-v="${S.tv}"]`)) { S.tv = v; S.tpos = 0; } }
   else if (!(S.pos > 3)) S.track = firstOn(S.page) + 1;
   save(); bar();
 }
 function bar() {
-  const b = $('#q-audio'); if (!b) return; if (taf() && !TAF) { loadTafsir().then(bar, () => { S.kind = 'quran'; bar(); }); return; }
-  b.innerHTML = `<div class="seg" role="group" aria-label="What to hear"><button data-k="quran" aria-pressed="${!taf()}">Recitation</button><button data-k="tafsir" aria-pressed="${taf()}">Somali tafsir</button></div><div class="ab1">${!canPlay() ? `<a class="btn primary" href="${url()}" target="_blank" rel="noopener">Listen</a>` : `<button class="primary icon" id="a-play" aria-label="Play">${icon('play')}</button>`}<button id="a-s" class="aname"><span><b>${esc(taf() ? span(S.lesson) : SUR[S.track - 1][0])}</b><small>${esc(who())}</small></span></button><button class="icon" id="a-prev" aria-label="${taf() ? 'Previous lesson' : 'Previous surah'}">${icon('prev')}</button><button class="icon" id="a-next" aria-label="${taf() ? 'Next lesson' : 'Next surah'}">${icon('next')}</button></div>
+  const b = $('#q-audio'); if (!b) return; if (taf() && !TAF?.[S.sheikh].v) { loadTafsir().then(bar, () => { S.kind = 'quran'; bar(); }); return; }
+  b.innerHTML = `<div class="seg" role="group" aria-label="What to hear"><button data-k="quran" aria-pressed="${!taf()}">Recitation</button><button data-k="tafsir" aria-pressed="${taf()}">Somali tafsir</button></div><div class="ab1">${!canPlay() ? `<a class="btn primary" href="${url()}" target="_blank" rel="noopener">Listen</a>` : `<button class="primary icon" id="a-play" aria-label="Play">${icon('play')}</button>`}<button id="a-s" class="aname"><span><b>${esc(taf() ? tafName() : SUR[S.track - 1][0])}</b><small>${esc(who())}</small></span></button><button class="icon" id="a-prev" aria-label="${taf() ? 'Previous verse' : 'Previous surah'}">${icon('prev')}</button><button class="icon" id="a-next" aria-label="${taf() ? 'Next verse' : 'Next surah'}">${icon('next')}</button></div>
     ${!canPlay() ? '' : `<div class="ab2"><input type="range" id="a-r" min="0" max="1000" value="0" aria-label="Position"><span class="num" id="a-t">${pos() > 3 ? `Resume at ${mm(pos())}` : ''}</span></div>`}`;
   $$('[data-k]', b).forEach(x => x.onclick = () => kind(x.dataset.k));
   $('#a-play')?.addEventListener('click', () => au.paused ? (au.getAttribute('src') && !au.error && loaded === key() ? au.play().catch(fail) : play()) : au.pause());
   $('#a-prev').onclick = () => turn(-1); $('#a-next').onclick = () => turn(1);
-  $('#a-s').onclick = audioDialog; const r = $('#a-r'); if (r) r.onchange = () => { if (au.duration) au.currentTime = r.value / 1000 * au.duration; };
+  $('#a-s').onclick = audioDialog; const r = $('#a-r'); if (r) r.onchange = () => { const [a, b] = part(); if (b > a) au.currentTime = a + r.value / 1000 * (b - a); };
   sync();
 }
-const size = () => taf() ? TAF[S.sheikh].l.length : 114;
-const at = () => taf() ? S.lesson : S.track - 1;
-function turn(d) { pick((at() + d + size()) % size()); }
-function pick(i) { // i counts from 0
-  const was = live(); run++; au.pause(); taf() ? S.lesson = i : S.track = i + 1; setPos(0); now = null; paint(); save();
-  was && canPlay() ? play() : (au.removeAttribute('src'), bar());
+const part = () => taf() ? seg()?.slice(1, 3) || [0, 0] : [0, au.duration || 0]; // the stretch of the recording that belongs to this surah or verse
+function turn(d) {
+  if (!taf()) return pick((S.track - 1 + d + 114) % 114);
+  let [s, n] = S.tv.split(':').map(Number); const g = seg(); if (g?.[3]) n = d > 0 ? g[4] : g[3]; // past the whole group
+  n += d; if (n < 1) { s = s > 1 ? s - 1 : 114; n = SUR[s - 1][3]; } else if (n > SUR[s - 1][3]) { s = s < 114 ? s + 1 : 1; n = 1; }
+  S.tv = `${s}:${n}`; pick(0);
+}
+function pick(i) { // i counts surahs from 0
+  const was = live(); run++; au.pause(); if (!taf()) S.track = i + 1; setPos(0); now = null; paint(); save();
+  was && canPlay() ? play() : (loaded = '', au.removeAttribute('src'), bar(), taf() && show(S.tv));
 }
 function sync() { const b = $('#a-play'); if (b) { b.innerHTML = icon(au.paused ? 'play' : 'pause'); b.setAttribute('aria-label', au.paused ? 'Play' : 'Pause'); } }
+const pageOf = v => { let p = SUR[v.split(':')[0] - 1][4]; while (p < 604 && !M[p - 1].some(l => l.some(s => s[0] === v))) p++; return p; };
+function show(v) { // the verse of the tafsir, on its page
+  now = v; const p = pageOf(v), on = spread() ? right(p) === right(S.page) : p === S.page;
+  if (on || $('#v-quran').hidden) { paint(); seen(); } else { S.page = p; save(); draw().then(seen); }
+}
 function follow() { // mark the verse being recited, and turn the page with it
-  if (taf() || !tim || timKey !== `${set()}-${S.track}` || loaded !== key() || (own.has(key()) && Math.abs(au.duration - tim.at(-1)) > 8)) return;
+  if (taf()) { if (now !== S.tv) show(S.tv); return; }
+  if (!tim || timKey !== `${set()}-${S.track}` || loaded !== key() || (own.has(key()) && Math.abs(au.duration - tim.at(-1)) > 8)) return;
   const t = au.currentTime + .15; let i = 0; while (i < tim.length - 2 && tim[i + 1] <= t) i++;
   const v = `${S.track}:${i + 1}`; if (v === now) return;
   const before = now; now = v; const on = p => M[p - 1]?.some(l => l.some(s => s[0] === v)), here = p => spread() ? on(right(p)) || on(right(p) + 1) : on(p);
@@ -182,9 +187,15 @@ function follow() { // mark the verse being recited, and turn the page with it
   paint(); seen();
 }
 let last = 0;
-au.ontimeupdate = () => { const r = $('#a-r'); if (r && !r.matches(':active') && au.duration) r.value = au.currentTime / au.duration * 1000; if ($('#a-t') && au.currentTime) $('#a-t').textContent = `${mm(au.currentTime)} / ${mm(au.duration)}`; if (!au.paused && loaded === key()) { follow(); if (Math.abs(au.currentTime - last) > 5) { last = au.currentTime; setPos(last); save(); } } };
+au.ontimeupdate = () => {
+  if (loaded !== key()) return; const [a, b] = part(), t = au.currentTime, x = Math.max(0, t - a);
+  if (taf() && t >= b && b && !au.paused) return done(); // only this verse: stop where the sheikh moves on
+  const r = $('#a-r'); if (r && !r.matches(':active') && b > a) r.value = x / (b - a) * 1000; if ($('#a-t') && t) $('#a-t').textContent = `${mm(x)} / ${mm(b - a)}`;
+  if (!au.paused && t >= a - 1) { follow(); if (Math.abs(x - last) > 5) { last = x; setPos(x); save(); } }
+};
 au.onplay = au.onpause = sync; au.onerror = () => { if (loaded && au.getAttribute('src')) fail(); };
-au.onended = () => { if (loaded !== key()) return; setPos(0); if (at() < size() - 1) { taf() ? S.lesson++ : S.track++; play(); } else { now = null; paint(); save(); } };
+function done() { au.pause(); setPos(0); save(); loaded = ''; const r = $('#a-r'); if (r) r.value = 0; sync(); }
+au.onended = () => { if (loaded !== key()) return; if (taf()) return done(); setPos(0); if (S.track < 114) { S.track++; play(); } else { now = null; paint(); save(); } };
 if ('mediaSession' in navigator) for (const [k, f] of [['play', () => { if (au.getAttribute('src')) au.play(); }], ['pause', () => au.pause()], ['previoustrack', () => turn(-1)], ['nexttrack', () => turn(1)]]) try { navigator.mediaSession.setActionHandler(k, f); } catch {}
 const opts = (o, v, f = x => x) => Object.entries(o).map(([k, x]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(f(x))}</option>`).join('');
 const speed = () => `<label for="r-s">Speed</label><select id="r-s">${[.75, 1, 1.25, 1.5].map(x => `<option value="${x}"${x === S.rate ? ' selected' : ''}>${x}×</option>`).join('')}</select>`;
@@ -200,12 +211,11 @@ function audioDialog() {
   $('.sur', d).onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; closeDialog(); play(+b.dataset.s, 1); };
 }
 function tafsirDialog() {
-  const l = TAF[S.sheikh].l, d = openDialog('Somali tafsir', `<label for="r-q">Sheikh</label><select id="r-q">${opts(TAFSIR, S.sheikh)}</select>${speed()}${l[S.lesson][1] ? '<button class="wide" id="r-go">Open these verses in the Mushaf</button>' : ''}<h3>Choose a lesson</h3><ul class="pick sur">${l.map((x, i) => `<li><button data-s="${i}"${i === S.lesson ? ' aria-current="true"' : ''}><i class="num">${i + 1}</i><b>${esc(span(i))}<small>${Math.round(x[3] / 60)} min</small></b></button></li>`).join('')}</ul>`);
+  const [s0, n0] = S.tv.split(':').map(Number), d = openDialog('Somali tafsir', `<label for="r-q">Sheikh</label><select id="r-q">${opts(TAFSIR, S.sheikh)}</select>${speed()}<h3>Choose a verse</h3><div class="row jump"><label for="r-su">Surah<select id="r-su">${SUR.map((s, i) => `<option value="${i + 1}"${i + 1 === s0 ? ' selected' : ''}>${i + 1}. ${esc(tr(s[0]))}</option>`).join('')}</select></label><label for="r-ay">Verse<input id="r-ay" type="number" inputmode="numeric" min="1" max="${SUR[s0 - 1][3]}" value="${n0}"></label></div><button class="wide primary" id="r-go">Play the tafsir of this verse</button><p class="fine">You can also tap a verse on the page and choose Tafsir in Somali.</p>`);
   $('#r-s').onchange = e => setRate(+e.target.value);
-  $('#r-q').onchange = e => { setSheikh(e.target.value); audioDialog(); };
-  $('#r-go')?.addEventListener('click', () => { closeDialog(); const [, s, n] = l[S.lesson]; let p = SUR[s - 1][4]; while (p < 604 && !M[p - 1].some(q => q.some(w => w[0] === `${s}:${n}`))) p++; go(p); hl(`${s}:${n}`); });
-  $('[aria-current]', d)?.scrollIntoView({ block: 'center' });
-  $('.sur', d).onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; closeDialog(); S.lesson = +b.dataset.s; S.tpos = 0; play(); };
+  $('#r-q').onchange = e => setSheikh(e.target.value);
+  $('#r-su').onchange = e => { $('#r-ay').value = 1; $('#r-ay').max = SUR[e.target.value - 1][3]; };
+  $('#r-go').onclick = () => { const s = +$('#r-su').value, n = Math.min(SUR[s - 1][3], Math.max(1, parseInt($('#r-ay').value) || 1)); closeDialog(); playTafsir(s, n); };
 }
 async function addFiles(fs) {
   let ok = 0; const bad = []; navigator.storage?.persist?.().catch(() => {});
@@ -253,4 +263,4 @@ function swap(f, part) {
 }
 export const setQari = q => swap(() => { S.qari = q; S.pos = 0; }, false);
 export const setRiwaya = r => swap(() => { S.riwaya = r; S.pos = 0; }, false);
-export const setSheikh = k => swap(() => { const x = TAF?.[S.sheikh].l[S.lesson]; S.sheikh = k; S.tpos = 0; S.lesson = x?.[1] ? lessonOf(x[1], x[2]) : 0; }, true);
+export const setSheikh = k => swap(() => { S.sheikh = k; S.tpos = 0; }, true);

@@ -1,0 +1,69 @@
+const { chromium } = require('playwright'); const fs = require('fs');
+const O = '/tmp/claude-0/s/719146163574/scratchpad/n', U = process.argv[2] || 'http://localhost:8140/';
+const ok = (n, v, x = '') => console.log(v ? 'pass' : 'FAIL', n, v ? '' : JSON.stringify(x));
+// a pretend player: keeps its own clock, so seeking and following can be checked without real sound
+const AUDIO = `DeviceOrientationEvent.requestPermission=async()=>"granted";window.__log=[];const P=HTMLMediaElement.prototype;const G=new WeakMap();const g=a=>G.get(a)||(G.set(a,{p:true,t:0,m:false}),G.get(a));
+Object.defineProperty(P,'paused',{get(){return g(this).p}});Object.defineProperty(P,'currentTime',{get(){return g(this).t},set(v){g(this).t=v;__log.push(['seek',v])}});Object.defineProperty(P,'duration',{get(){return 4000}});
+P.play=function(){const s=this.getAttribute('src')||'';__log.push(['play',s.slice(0,160),navigator.userActivation.isActive]);if(!s.startsWith('data:'))window.__au=this;g(this).p=false;setTimeout(()=>{this.dispatchEvent(new Event('loadedmetadata'));this.dispatchEvent(new Event('play'));this.dispatchEvent(new Event('playing'))},20);return Promise.resolve()};
+P.pause=function(){if(!g(this).p){g(this).p=true;this.dispatchEvent(new Event('pause'))}};
+window.__to=t=>{g(__au).t=t;__au.dispatchEvent(new Event('timeupdate'))};`;
+(async () => {
+  const b = await chromium.launch();
+  const mk = async (o = {}) => {
+    const c = await b.newContext({ viewport: { width: 430, height: 860 }, deviceScaleFactor: o.d || 1, serviceWorkers: 'block', hasTouch: true, colorScheme: o.dark ? 'dark' : 'light', timezoneId: 'Asia/Riyadh', locale: 'en-GB', ...(o.vp ? { viewport: o.vp } : {}) });
+    const p = await c.newPage(); if (process.env.DATA) await p.route(/data\/(tafsir|tv-\w+)\.json/, r => r.fulfill({ path: process.env.DATA + '/' + r.request().url().split('/').pop().split('?')[0], contentType: 'application/json' })); p.on('pageerror', e => console.log('ERR', e.message)); await p.addInitScript(AUDIO);
+    await p.addInitScript(s => { localStorage['wird.v1'] ??= JSON.stringify(s); }, { setup: 1, v: 3, on: true, page: 60, ...o.st });
+    if (o.at) await p.clock.install({ time: new Date(o.at) });
+    await p.goto(U + (o.hash ?? '#quran')); await p.click('#splash'); if (!o.hash) { await p.waitForSelector('.mpage [data-v]'); await p.waitForTimeout(500); } return p;
+  };
+  const S = p => p.evaluate(() => JSON.parse(localStorage['wird.v1'])), shot = (p, n) => p.screenshot({ path: `${O}/r-${n}.png` });
+  const fits = p => p.evaluate(() => { const l = [...document.querySelectorAll('.mpage')].at(-1), f = l.querySelector('footer').getBoundingClientRect(), h = l.querySelector('header').getBoundingClientRect(); return { top: h.top, bot: f.bottom, H: innerHeight, over: Math.max(...[...l.querySelectorAll('.l>span')].map(e => e.getBoundingClientRect().right)) - innerWidth, scroll: document.documentElement.scrollHeight - innerHeight }; });
+  const good = f => f.top >= 0 && f.bot <= f.H && f.over <= 1 && f.scroll <= 0;
+  const J = [
+    async () => { const p = await mk({ d: 2 });
+      ok('reading hides every bar', !(await p.isVisible('#tabs')) && !(await p.isVisible('.qbar')) && !(await p.isVisible('#q-audio'))); let f = await fits(p); ok('whole page fits', good(f), f); await shot(p, 'read');
+      for (const n of [1, 3, 77, 187, 293, 604]) { await p.evaluate(n => { const s = JSON.parse(localStorage['wird.v1']); s.page = n; localStorage['wird.v1'] = JSON.stringify(s); }, n); await p.reload(); await p.click('#splash'); await p.waitForSelector('.mpage [data-v]'); await p.waitForTimeout(400); f = await fits(p); ok('page ' + n + ' fits', good(f), f); if (n < 4) await shot(p, 'p' + n); }
+      await p.tap('#q-more'); await p.waitForTimeout(200); ok('controls come back', await p.isVisible('#tabs') && await p.isVisible('.qbar') && await p.isVisible('#q-audio')); await p.tap('#q-full'); await p.waitForTimeout(150); ok('and hide again', !(await p.isVisible('#tabs')));
+      await p.goto(U + '#home'); await p.waitForTimeout(200); ok('tabs elsewhere', await p.isVisible('#tabs')); },
+    async () => { const p = await mk({ d: 2 }); await p.tap('[data-v="3:81"]'); await p.waitForTimeout(150); ok('verse menu', /81/.test(await p.textContent('#q-menu b')) && (await p.$$('#q-menu button')).length === 4, await p.textContent('#q-menu')); await shot(p, 'menu');
+      const m = await p.evaluate(() => { const r = document.querySelector('#q-menu').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom]; }); ok('menu on screen', m.every(x => x >= 0), m);
+      await p.touchscreen.tap(215, 6); await p.waitForTimeout(200); ok('tap outside closes only', !(await p.isVisible('#q-menu')) && !(await p.isVisible('#tabs')));
+      await p.tap('[data-v="3:81"]'); await p.waitForTimeout(100); await p.tap('#q-menu [data-a=play]'); await p.waitForTimeout(500);
+      const T = JSON.parse(fs.readFileSync('/home/user/wardi-app-src/data/t-sufi-hafs.json'))[2]; let x = 0; const st = T.map(v => (x += v) / 10);
+      let L = await p.evaluate(() => __log); ok('plays Sufi 3 from verse 81', L.some(l => l[0] === 'play' && /abdulrasheed-sufi\/r3\/003\.mp3/.test(l[1])) && L.some(l => l[0] === 'seek' && Math.abs(l[1] - st[80]) < .11), L); ok('every play is inside a tap', L.filter(l => l[0] === 'play').every(l => l[2]), L);
+      ok('bars show while listening', await p.isVisible('#q-audio') && await p.isVisible('#tabs'));
+      const now = () => p.$$eval('.mpage .reciting', a => [...new Set(a.map(e => e.dataset.v))].join()); await p.evaluate(t => __to(t), st[80] + .5); ok('nothing painted over the letters', await p.$$eval('.mpage .reciting', a => a.every(e => getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(e, '::before').zIndex === '-1'))); ok('marks verse 81', await now() === '3:81', await now()); await p.waitForTimeout(500); await shot(p, 'listen');
+      await p.evaluate(t => __to(t), st[82] + .5); await p.waitForTimeout(600); ok('marks 83 and keeps it in view', await now() === '3:83' && await p.evaluate(() => { const r = document.querySelector('.mpage .reciting').getBoundingClientRect(); return r.bottom <= document.querySelector('#q-audio').getBoundingClientRect().top && r.top >= document.querySelector('.qbar').getBoundingClientRect().bottom; }), await now());
+      await p.evaluate(t => __to(t), st[84] + .5); await p.waitForTimeout(700); ok('page turns with the recitation', (await S(p)).page === 61 && await now() === '3:85', [(await S(p)).page, await now()]);
+      await p.tap('#a-s'); await p.selectOption('#r-q', 'maher'); await p.waitForTimeout(400); L = await p.evaluate(() => __log.slice(-6)); ok('new qari carries on at the verse', L.some(l => l[0] === 'play' && /maher-muaiqly\/r1\/003/.test(l[1])) && L.some(l => l[0] === 'seek' && l[1] > 100), L); await shot(p, 'qaris'); },
+    async () => { const D = process.env.DATA || '/home/user/wardi-app-src/data', V = k => JSON.parse(fs.readFileSync(`${D}/tv-${k}.json`)), F = JSON.parse(fs.readFileSync(`${D}/tafsir.json`));
+      const p = await mk({ d: 2, st: { lang: 'so', theme: 'dark', sheikh: process.env.SH || 'dirir' } }), k = process.env.SH || 'dirir', g = V(k)[2], other = k === 'dirir' ? 'faruq' : 'dirir';
+      const v0 = +(process.env.V || 72); await p.evaluate(n => { const s = JSON.parse(localStorage['wird.v1']); s.page = n; localStorage['wird.v1'] = JSON.stringify(s); }, 59); await p.reload(); await p.click('#splash'); await p.waitForSelector(`[data-v="3:${v0}"]`); await p.waitForTimeout(400);
+      await p.tap(`[data-v="3:${v0}"]`); await p.waitForTimeout(150); await p.tap('#q-menu [data-a=taf]'); await p.waitForTimeout(500);
+      const log = () => p.evaluate(() => __log), r = g[v0 - 1], paused = () => p.evaluate(() => __au.paused), now = () => p.$$eval('.mpage .reciting', a => [...new Set(a.map(e => e.dataset.v))].join());
+      let L = await log(); ok('tafsir plays the right recording', L.some(l => l[0] === 'play' && decodeURIComponent(l[1]).includes(F[k].f[r[0]])), [L, r]); ok('from the second the verse begins', L.some(l => l[0] === 'seek' && Math.abs(l[1] - r[1]) < .11), [L, r]); ok('plays are inside a tap', L.filter(l => l[0] === 'play').every(l => l[2]), L);
+      await p.evaluate(t => __to(t), r[1] + 4); await p.waitForTimeout(200); ok('verse marked while explained', await now() === `3:${v0}`, await now()); ok('bar names the verse', new RegExp(r[3] ? `${r[3]}–${r[4]}` : `${v0}`).test(await p.textContent('#a-s')), await p.textContent('#a-s')); ok('time is of the verse only', (await p.textContent('#a-t')).startsWith('0:04 /'), await p.textContent('#a-t')); await shot(p, 'tafsir');
+      await p.evaluate(t => __to(t), r[2] - 1); ok('still playing before the end', !(await paused())); await p.evaluate(t => __to(t), r[2] + .2); await p.waitForTimeout(150); ok('stops when the verse is done', await paused());
+      await p.tap('#a-play'); await p.waitForTimeout(400); L = await log(); ok('play again repeats the verse', !(await paused()) && L.filter(l => l[0] === 'seek' && Math.abs(l[1] - r[1]) < .11).length > 1, L.slice(-5));
+      await p.tap('#a-next'); await p.waitForTimeout(500); const r2 = g[(r[4] || v0)]; L = await log(); ok('next verse', L.some(l => l[0] === 'seek' && Math.abs(l[1] - r2[1]) < .11), [L.slice(-4), r2]); await p.evaluate(t => __to(t), r2[1] + 1); ok('next verse marked', await now() === `3:${(r[4] || v0) + 1}`, await now());
+      await p.tap('#a-s'); await p.waitForTimeout(200); await shot(p, 'lessons'); await p.fill('#r-ay', '60'); await p.tap('#r-go'); await p.waitForTimeout(900); L = await log(); ok('choose a verse by number', L.some(l => l[0] === 'seek' && Math.abs(l[1] - g[59][1]) < .11), L.slice(-4)); await p.evaluate(t => __to(t), g[59][1] + 2); await p.waitForTimeout(700); ok('and its page opens', (await S(p)).page === 57 || (await S(p)).page === 58, (await S(p)).page);
+      await p.goto(U + '#settings/quran'); await p.waitForTimeout(300); await p.evaluate(() => { const g = document.querySelector('[data-g=quran]'); g.open = true; }); await p.waitForTimeout(100); await p.selectOption('#s-tf', other); await p.waitForTimeout(400); await p.selectOption('#s-q', 'basfar'); await p.waitForTimeout(300); const s = await S(p); ok('defaults saved', s.sheikh === other && s.qari === 'basfar'); await shot(p, 'set'); },
+    async () => { // false azan
+      const p = await mk({ hash: '#home', at: '2026-12-31T11:00:00+03:00' }); await p.click('body', { position: { x: 200, y: 5 } }); await p.clock.runFor(1500); const L = await p.evaluate(() => __log); ok('first tap loads no azan', L.length > 0 && L.every(l => !/adhan/.test(l[1])), L);
+      const t = await p.evaluate(async () => { const m = await import('/js/prayer.js'); return +m.timesFor('2026-12-31').dhuhr; });
+      await p.clock.pauseAt(new Date(t - 2000)); await p.clock.runFor(4000); ok('azan rings at its time', !(await p.isHidden('#alarm')) && (await p.evaluate(() => __log.some(l => /adhan-makkah/.test(l[1]))))); await p.click('#al-stop'); ok('nothing left loaded after stop', await p.evaluate(() => __au.getAttribute('src').startsWith('data:') || __au.paused));
+      const q = await mk({ hash: '#home', at: '2026-12-31T11:00:00+03:00' }); await q.clock.pauseAt(new Date(t - 6e4)); await q.clock.setFixedTime(new Date(t + 9e4)); await q.waitForTimeout(100); await q.clock.resume().catch(() => {}); await q.evaluate(async () => (await import('/js/prayer.js')).tick()); await q.waitForTimeout(200);
+      ok('reopening after the time stays silent', await q.isHidden('#alarm') && !(await q.evaluate(() => __log.some(l => /adhan/.test(l[1])))) && /Dhuhr came in at/.test(await q.textContent('#toast')), await q.textContent('#toast')); await shot(q, 'late'); },
+    async () => { // compass
+      const p = await mk({ hash: '#qibla' }); await p.waitForTimeout(400);
+      const fire = (h, a, acc = 5) => p.evaluate(([h, a, acc]) => { const e = new Event('deviceorientation'); Object.assign(e, { webkitCompassHeading: h, webkitCompassAccuracy: acc }); Object.defineProperty(e, 'alpha', { value: a }); Object.defineProperty(e, 'beta', { value: 5 }); dispatchEvent(e); }, [h, a, acc]);
+      const rot = async () => { await p.waitForTimeout(60); return +(/rotate\(([-\d.]+)/.exec(await p.getAttribute('#rose', 'transform')) || [])[1]; }; const go = p.locator('#q-go'); if (await go.count()) await go.tap().catch(() => {});
+      for (let i = 0; i < 30; i++) await fire(90, 200); const a = await rot(); for (let i = 0; i < 40; i++) await fire(90, 160); const c = await rot(); ok('turns although the reading repeats', Math.abs(Math.abs(a - c) - 40) < 3, [a, c]);
+      await fire(-1, 160, -1); ok('unsure reading explained', /figure of eight/.test(await p.textContent('#q-msg'))); await fire(100, 150);
+      await p.evaluate(() => { window.__n = 0; const o = window.addEventListener; window.addEventListener = function (k, ...r) { if (k === 'deviceorientation') __n++; return o.call(this, k, ...r); }; document.dispatchEvent(new Event('visibilitychange')); }); ok('listens afresh on return', await p.evaluate(() => __n) >= 1);
+      await p.waitForSelector('#q-go', { timeout: 14000 }); ok('offers a restart when silent', /again/.test(await p.textContent('#q-go'))); await shot(p, 'comp'); await p.tap('#q-go'); for (let i = 0; i < 30; i++) await fire(10, 0); ok('starts again', Math.abs(await rot() - a) > 20 && !(await p.$('#q-go')));
+    },
+    ...[[375, 640], [360, 800], [393, 852], [844, 390], [1280, 800], [820, 1180]].map(([w, h]) => async () => { const p = await mk({ vp: { width: w, height: h } }); const f = await fits(p); ok(`page 60 at ${w}×${h}`, h < 520 ? f.over <= 1 : good(f), f); await shot(p, `${w}`); })
+  ];
+  let i = 0; await Promise.all([0, 1, 2, 3].map(async () => { while (i < J.length) await J[i++]().catch(e => console.log('FAIL', e.message.slice(0, 500))); })); await b.close();
+})();
