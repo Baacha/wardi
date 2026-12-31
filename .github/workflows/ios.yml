@@ -26,7 +26,7 @@ jobs:
           xcodebuild -project "$PROJECT" -scheme App -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          test -f Payload/App.app/adhan-fajr.wav && test -f Payload/App.app/public/index.html
+          test -f Payload/App.app/adhan-fajr.wav && test -f Payload/App.app/adhan-wardi.wav && test -f Payload/App.app/public/index.html
           zip -qry Wardi-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: Wardi-unsigned, path: Wardi-unsigned.ipa }

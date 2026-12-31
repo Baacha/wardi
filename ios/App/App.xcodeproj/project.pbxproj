@@ -21,6 +21,7 @@
 		41C30FFEBFB841E5AC2E5D95 /* adhan-madinah.wav in Resources */ = {isa = PBXBuildFile; fileRef = CECCD75BFF1C48BB9AF799FE /* adhan-madinah.wav */; };
 		447DF6A32F6C48969ACE66A9 /* adhan-fajr.wav in Resources */ = {isa = PBXBuildFile; fileRef = A465C6A3549C4F68922B8EDA /* adhan-fajr.wav */; };
 		5A3CC084DB0A4749A09D7F44 /* chime.wav in Resources */ = {isa = PBXBuildFile; fileRef = 057A6E0736ED43A2AEB79CBC /* chime.wav */; };
+		71ABFEE6B0B245278C3C2F21 /* adhan-wardi.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3A22C6C134A94F7EB3FFE0DF /* adhan-wardi.wav */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +41,7 @@
 		A465C6A3549C4F68922B8EDA /* adhan-fajr.wav */ = {isa = PBXFileReference; name = "adhan-fajr.wav"; path = "Sounds/adhan-fajr.wav"; sourceTree = "<group>"; lastKnownFileType = audio.wav; includeInIndex = 0; };
 		057A6E0736ED43A2AEB79CBC /* chime.wav */ = {isa = PBXFileReference; name = "chime.wav"; path = "Sounds/chime.wav"; sourceTree = "<group>"; lastKnownFileType = audio.wav; includeInIndex = 0; };
 		B5779D5992E643DBBECBEA79 /* App.entitlements */ = {isa = PBXFileReference; name = "App.entitlements"; path = "App.entitlements"; sourceTree = "<group>"; lastKnownFileType = text.plist.entitlements; includeInIndex = 0; };
+		3A22C6C134A94F7EB3FFE0DF /* adhan-wardi.wav */ = {isa = PBXFileReference; name = "adhan-wardi.wav"; path = "Sounds/adhan-wardi.wav"; sourceTree = "<group>"; lastKnownFileType = audio.wav; includeInIndex = 0; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -88,6 +90,7 @@
 				A465C6A3549C4F68922B8EDA /* adhan-fajr.wav */,
 				057A6E0736ED43A2AEB79CBC /* chime.wav */,
 				B5779D5992E643DBBECBEA79 /* App.entitlements */,
+				3A22C6C134A94F7EB3FFE0DF /* adhan-wardi.wav */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -166,6 +169,7 @@
 				41C30FFEBFB841E5AC2E5D95 /* adhan-madinah.wav in Resources */,
 				447DF6A32F6C48969ACE66A9 /* adhan-fajr.wav in Resources */,
 				5A3CC084DB0A4749A09D7F44 /* chime.wav in Resources */,
+				71ABFEE6B0B245278C3C2F21 /* adhan-wardi.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
