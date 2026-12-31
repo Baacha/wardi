@@ -1,5 +1,6 @@
 // Opening page: today's date and place, next prayer, dhikr of the day, and the way in to everything else.
 import { $, S, esc, icon, load, today, addDay, loc } from './core.js';
+import { flag, langDialog } from './setup.js';
 import { remTimes, REM } from './prayer.js';
 import { scoreDay, scoreOf, value } from './score.js';
 import { cue, hijri, placeDialog, timesFor } from './prayer.js';
@@ -14,6 +15,9 @@ const PIC = {
   azkar: '<circle cx="24" cy="24" r="10" fill="#d8ab45"/><path d="M24 6v4M24 38v4M6 24h4M38 24h2M11 11l3 3M11 37l3-3M37 11l-3 3" stroke="#d8ab45" stroke-width="3"/><path d="M62 38A17 17 0 0 1 48 11a17 17 0 1 0 19 23 17 17 0 0 1-5 4z" fill="#1c7a48"/>'
 };
 PIC.calendar = '<rect x="10" y="8" width="44" height="40" rx="5" fill="#fffdf4" stroke="#1c7a48" stroke-width="3"/><path d="M10 13a5 5 0 0 1 5-5h34a5 5 0 0 1 5 5v7H10z" fill="#1c7a48"/><path d="M22 4v8M42 4v8" stroke="#d8ab45" stroke-width="3.500"/><path d="M38 41a9 9 0 1 1 0-15 7.500 7.500 0 1 0 0 15z" fill="#d8ab45"/>';
+PIC.book = '<path d="M14 6h40v42H18a4 4 0 0 1-4-4z" fill="#1c7a48"/><path d="M14 44a4 4 0 0 1 4-4h36v8H18a4 4 0 0 1-4-4z" fill="#fffdf4"/><path d="m34 13 3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#d8ab45"/>';
+PIC.notes = '<path d="M14 5h38v44H14z" fill="#fffdf4" stroke="#1c7a48" stroke-width="3"/><path d="M22 16h22M22 25h22M22 34h12" stroke="#1c7a48" stroke-width="2.800"/><path d="m40 42 16-18 5 4-16 18-6 2z" fill="#d8ab45"/>';
+PIC.stats = '<path d="M12 48h46" stroke="#1c7a48" stroke-width="3"/><path d="M16 30h9v16h-9zM45 8h9v38h-9z" fill="#1c7a48"/><path d="M30 19h10v27H30z" fill="#d8ab45"/>';
 PIC.score = '<rect x="12" y="7" width="38" height="44" rx="5" fill="#fffdf4" stroke="#1c7a48" stroke-width="3"/><rect x="22" y="2" width="18" height="9" rx="3" fill="#d8ab45"/><path d="m19 21 3 3 5-6M19 33l3 3 5-6M33 22h10M33 34h10M20 44h23" stroke="#1c7a48" stroke-width="2.800"/>';
 PIC.qibla = '<circle cx="30" cy="27" r="22" fill="#fffdf4" stroke="#1c7a48" stroke-width="3"/><path d="m30 10 7 21-7-4-7 4z" fill="#d8ab45"/><path d="M30 5v3M30 46v3M8 27h3M49 27h3" stroke="#1c7a48" stroke-width="2.500"/>';
 PIC.dhikr = '<path d="M8 14h34M8 27h34M8 40h22" stroke="#1c7a48" stroke-width="4"/><circle cx="56" cy="14" r="5" fill="#d8ab45"/><circle cx="56" cy="27" r="5" fill="#d8ab45"/><circle cx="56" cy="40" r="5" fill="#d8ab45"/>';
@@ -42,34 +46,23 @@ export const greeting = now => { const t = timesFor(today()); return now >= t.fa
 const pic = k => `<svg class="pic" viewBox="0 0 74 54" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PIC[k]}</svg>`;
 export async function render() {
   const v = $('#v-home'), now = new Date(), tz = S.place.tz, c = cue(now), d = today(), k = S.khatmah, az = current(), sc = scoreOf(scoreDay());
-  const from = { gps: 'Your location', zone: 'From your time zone', sample: 'Example location', city: 'Chosen city' }[S.place.src] || '';
   const part = o => now.toLocaleDateString(loc(), { timeZone: tz, ...o });
+  const tile = (h, p, l, x = '') => `<a href="#${h}">${pic(p)}<b>${l}</b>${x}</a>`;
   v.innerHTML = `<div class="hh"><div class="wrap"><button class="icon" data-menu aria-label="Menu">${icon('menu')}</button>
-      <p class="wd">${greeting(now)}</p><h1>${hijri(now)}</h1><p class="gd">${part({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-      <button class="ghost loc" id="h-place" aria-label="Change location, now ${esc(S.place.name)}">${icon('pin')}<span>${esc(S.place.name)}${S.place.country && S.place.country !== S.place.name ? `, ${esc(S.place.country)}` : ''}</span></button></div></div>
+      <div><p class="wd">${greeting(now)}</p><h1>${hijri(now)}</h1><p class="gd">${part({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p></div>
+      <button class="icon lg" id="h-lang" aria-label="Language">${flag(S.lang)}</button></div></div>
   <div class="wrap home">
-    <a class="nx" href="#prayer"><div><p id="h-l">${c.label}</p><b id="h-n">${c.en}</b><small class="num" id="h-c">${c.left}</small></div><div class="r"><time class="num" id="h-t">${clock(c.at, tz)}</time><small>${from}</small></div></a>
-    ${due(now).map(([c, a, b, p, to = 'calendar', ic = 'moon']) => `<a class="due ${c}" href="#${to}">${c === 'fast' ? icon(ic) : `<span class="${c === 'count' ? 'num' : 'ar'}"${c === 'fest' || c === 'dua' ? ' lang="ar" dir="rtl"' : ''}>${a}</span>`}<div><b>${b}</b><small>${p}</small></div></a>`).join('')}
-    <section class="dh" id="h-d"><h2>Dhikr of the day</h2><p class="ar">…</p></section>
-    <a class="qc" href="#quran"><img src="icons/wardi-192.png" alt=""><span><b>Quran</b><small id="h-q">Read and listen, page ${S.page}</small></span>${icon('right')}</a>
-    <a class="due scc" href="#score">${pic('score')}<div><b>The Mu’min Scorecard</b><small>${sc.done} of ${sc.total} complete</small><div class="pbar"><i style="width:${sc.pct}%"></i></div></div></a>
-    <h2 class="ex">Explore</h2>
-    <div class="ex4">
-      <a href="#khatmah">${pic('khatmah')}<b>Khatmah</b>${k ? `<small>Page ${k.done} of 604</small><div class="pbar"><i style="width:${k.done / 6.04}%"></i></div>` : '<small>Complete the Quran at your own pace</small>'}</a>
-      <a href="#prayer">${pic('prayer')}<b>Prayer times</b><small>Azan and iqama</small></a>
-      <a href="#qibla">${pic('qibla')}<b>Qibla</b><small>Direction of the Kaaba</small></a>
-      <a href="#tasbih">${pic('tasbih')}<b>Tasbih</b><small>${S.tasbih.days[d] ? `${S.tasbih.days[d]} counted today` : 'Count your dhikr'}</small></a>
-      <a href="#azkar/${az}">${pic('azkar')}<b>${az === 'm' ? 'Morning azkar' : 'Evening azkar'}</b><small>${S.azdone[d]?.[az] ? 'Complete for today' : 'From Hisn al-Muslim'}</small></a>
-      <a href="#azkar/ds">${pic('dhikr')}<b>Daily dhikr</b><small>Short and long lists</small></a>
-      <a href="#azkar/s">${pic('sleep')}<b>Before sleep</b><small>${S.azdone[d]?.s ? 'Complete for today' : 'Azkar for bedtime'}</small></a>
-      <a href="#calendar">${pic('calendar')}<b>Islamic calendar</b><small>Months, fasts and Eid</small></a>
-    </div></div>`;
-  $('#h-place').onclick = placeDialog;
+    <div class="nx"><a href="#prayer"><p id="h-l">${c.label}</p><b><span id="h-n">${c.en}</span> <time class="num" id="h-t">${clock(c.at, tz)}</time></b></a><div class="r"><small class="num" id="h-c">${c.left}</small><button class="loc" id="h-place" aria-label="Change location, now ${esc(S.place.name)}">${icon('pin')}<span>${esc(S.place.name)}</span></button></div></div>
+    <div class="dues">${due(now).map(([c, a, b, p, to = 'calendar', ic = 'moon']) => `<a class="due ${c}" href="#${to}">${c === 'fast' ? icon(ic) : `<span class="${c === 'count' ? 'num' : 'ar'}"${c === 'fest' || c === 'dua' ? ' lang="ar" dir="rtl"' : ''}>${a}</span>`}<div><b>${b}</b><small>${p}</small></div></a>`).join('')}</div>
+    <button class="dh" id="h-d" aria-expanded="false"><span class="dt">Dhikr of the day</span><span class="ar">…</span></button>
+    <div class="ex4">${tile('quran', 'khatmah', 'Quran')}${tile('score', 'score', 'Scorecard', `<i class="num">${sc.pct}%</i>`)}${tile('azkar/' + az, 'azkar', az === 'm' ? 'Morning azkar' : 'Evening azkar')}${tile('azkar/ds', 'dhikr', 'Daily dhikr')}
+      ${tile('tasbih', 'tasbih', 'Tasbih')}${tile('qibla', 'qibla', 'Qibla')}${tile('prayer', 'prayer', 'Prayer times')}${tile('azkar/s', 'sleep', 'Sleep azkar')}
+      ${tile('calendar', 'calendar', 'Calendar')}${tile('khatmah', 'book', 'Khatmah', k ? `<i class="num">${Math.floor(k.done / 6.04)}%</i>` : '')}${tile('notes', 'notes', 'Notes')}${tile('stats', 'stats', 'Statistics')}</div></div>`;
+  $('#h-place').onclick = placeDialog; $('#h-lang').onclick = langDialog;
   try {
-    const [Z, SUR] = await Promise.all([load('azkar'), load('surahs')]), all = [...Z.m, ...Z.e, ...Z.x], n = Math.floor(Date.parse(d) / 864e5);
-    const z = all.find(x => x[0] === DAILY[n % DAILY.length]); if (!$('#h-d')) return;
-    $('#h-d').innerHTML = `<h2>Dhikr of the day</h2><p class="ar" lang="ar" dir="rtl">${esc(z[1])}</p><p class="en">${esc(z[3])}</p>`;
-    let i = 113; while (SUR[i][4] > S.page) i--; $('#h-q').textContent = `Continue at ${SUR[i][0]}, page ${S.page}`;
+    const Z = await load('azkar'), all = [...Z.m, ...Z.e, ...Z.x], i = Math.floor(Date.parse(d) / 864e5), z = all.find(x => x[0] === DAILY[i % DAILY.length]), b = $('#h-d'); if (!b) return;
+    b.innerHTML = `<span class="dt">Dhikr of the day</span><span class="ar" lang="ar" dir="rtl">${esc(z[1])}</span><span class="en">${esc(z[3])}</span>`;
+    b.onclick = () => b.setAttribute('aria-expanded', b.classList.toggle('open'));
   } catch { $('#h-d')?.remove(); }
 }
 let was = '', n = 14;

@@ -1,4 +1,4 @@
-import { $, S, icon, esc, buzz, EMBED } from './core.js';
+import { $, S, save, icon, esc, buzz, EMBED } from './core.js';
 import { placeDialog } from './prayer.js';
 let live = false, head = null, got = false, was = false, bearing, dec;
 const calc = () => {
@@ -17,6 +17,7 @@ export function render() {
     <g transform="rotate(${bearing} 200 200)"><path d="M200 200V112" class="ln"/><g class="kaaba"><path d="M176 62h48v50h-48z"/><path d="M176 74h48v8h-48z" class="gold"/><path d="M204 92h11v20h-11z" class="gold"/></g></g></g><circle cx="200" cy="200" r="9" class="hub"/><path d="M200 2l11 22h-22z" class="top"/></svg></div></div>
   <div class="wrap"><p class="fine">Hold the phone flat and away from metal or magnets. If the dial drifts, move the phone in a figure of eight. The compass is corrected for magnetic north here (${Math.abs(dec).toFixed(1)}° ${dec < 0 ? 'west' : 'east'}).</p></div>`;
   $('#q-place').onclick = placeDialog; $('#q-go')?.addEventListener('click', start); paint();
+  if (!live) askCompass(); // starts by itself where it is already allowed; otherwise the button asks
 }
 function paint() {
   const g = $('#rose'); if (!g) return;
@@ -35,12 +36,18 @@ function onO(e) {
   if (!got) { got = true; $('#q-go')?.remove(); }
   head = head == null ? h : (head + (((h - head) % 360 + 540) % 360 - 180) * .25 + 360) % 360; paint();
 }
-async function start() {
-  const m = $('#q-msg'); m.textContent = 'Reading the compass…';
+const DOE = window.DeviceOrientationEvent;
+export const needsCompass = () => !!DOE?.requestPermission;
+function listen() { if (live) return; addEventListener('deviceorientationabsolute', onO); addEventListener('deviceorientation', onO); live = true; }
+export async function askCompass() { // iPhone only asks after a tap
   try {
     if (EMBED) await (await window.claude?.use?.('permissions'))?.request?.(['motion']);
-    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission && await DeviceOrientationEvent.requestPermission() !== 'granted') throw 0;
-  } catch { m.textContent = `The compass isn’t available here. Face ${Math.round(bearing)}° from north using your phone’s own compass app.`; return; }
-  if (!live) { addEventListener('deviceorientationabsolute', onO); addEventListener('deviceorientation', onO); live = true; }
-  setTimeout(() => { if (!got && $('#q-msg')) $('#q-msg').textContent = `No compass on this device. Face ${Math.round(bearing)}° from north using any compass.`; }, 1800);
+    if (needsCompass() && await DOE.requestPermission() !== 'granted') throw 0;
+  } catch { return false; }
+  S.compass = 1; save(); listen(); return true;
+}
+async function start() {
+  const m = $('#q-msg'); m.textContent = 'Reading the compass…';
+  if (!await askCompass()) { m.textContent = 'Close Wardi fully, open it again and tap Allow when iPhone asks about motion.'; return; }
+  setTimeout(() => { if (!got && $('#q-msg')) $('#q-msg').textContent = `No compass on this device. Face ${Math.round(bearing)}° from north using any compass.`; }, 2500);
 }

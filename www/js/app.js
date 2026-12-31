@@ -8,6 +8,7 @@ import * as qibla from './qibla.js';
 import * as settings from './settings.js';
 import * as score from './score.js';
 import { initLang } from './i18n.js';
+import { setup } from './setup.js';
 import { khatmah, index, notes, calendar, stats, learn, about, share } from './more.js';
 const V = { home, prayer, quran, tasbih, azkar, qibla, settings, khatmah, index, notes, calendar, score, stats, learn, about };
 const L = { home: 'Home', prayer: 'Prayer', quran: 'Quran', tasbih: 'Tasbih', azkar: 'Azkar', qibla: 'Qibla', settings: 'Settings', khatmah: 'Khatmah', index: 'Index and bookmarks', notes: 'My notes', calendar: 'Islamic calendar', score: 'The Mu’min Scorecard', stats: 'Statistics', learn: 'How to use Wardi', about: 'About' };
@@ -42,7 +43,8 @@ setInterval(() => { prayer.tick(); if (cur === 'home') home.live(); }, 1000);
 // The opening picture stays five seconds; a tap skips it. Location is asked for once it has gone.
 const sp = $('#splash'); let gone = false;
 if (sessionStorage.nosplash) { delete sessionStorage.nosplash; setTimeout(() => end()); }
-const end = () => { if (gone) return; gone = true; sp.remove(); prayer.autoPlace(); };
+const end = () => { if (gone) return; gone = true; sp.remove(); S.setup || EMBED ? prayer.autoPlace() : setup(() => { V[cur].render(); prayer.autoPlace(); }); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && gone && !NATIVE) prayer.autoPlace(); });
 sp.addEventListener('animationend', end); sp.addEventListener('click', end); setTimeout(end, 7000);
-if (S.on && !EMBED) addEventListener('pointerdown', () => prayer.rearm(), { once: true });
+if (S.on && !EMBED) addEventListener('click', () => prayer.rearm(), { once: true, capture: true });
 if (!EMBED && !NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

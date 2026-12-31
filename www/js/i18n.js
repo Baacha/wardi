@@ -1,7 +1,9 @@
 // Languages. The app is written in English; data/<lang>.json maps each English text to its translation.
 // Text is swapped as it reaches the page, so screens stay simple and a missing term simply shows in English.
 import { S, load } from './core.js';
-export const LANGS = { en: 'English', ar: 'العربية' };
+export const LANGS = { en: 'English', ar: 'العربية', so: 'Soomaali' };
+const DAYS = 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' '), MON = 'January February March April May June July August September October November December'.split(' ');
+const DATE = {}, WORD = [...DAYS, ...MON].flatMap(x => [x, x.slice(0, 3)]).concat('Sept').join('|'), isDate = new RegExp(`^(?:(?:${WORD})\\b|\\d+|[ ,])+$`);
 let D = null, P = [], src = {}; const memo = new Map();
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function tr(s) {
@@ -10,11 +12,15 @@ export function tr(s) {
   let r = D[k] ?? memo.get(k);
   if (r === undefined) {
     r = k; let m;
-    const parts = k.split(', ').map(x => x === k ? x : tr(x)); // lists such as "Riyadh, Saudi Arabia"
-    if (parts.length > 1 && !parts.some(x => /[A-Za-z]{2}/.test(x))) r = parts.join(S.lang === 'ar' ? '، ' : ', ');
+    if (S.lang !== 'ar' && isDate.test(k)) r = k.replace(/[A-Za-z]+/g, w => DATE[w] || w);
+    else {
+    const src0 = k.split(', '), parts = src0.map(x => x === k ? x : tr(x)); // lists such as "Riyadh, Saudi Arabia"
+    const known = (x, i) => src0[i] in D || x !== src0[i] || !/[A-Za-z]{2}/.test(x);
+    if (parts.length > 1 && (parts.every(known) || (parts.length === 2 && src0[1] in D && !/[.?]/.test(k)))) r = parts.join(S.lang === 'ar' ? '، ' : ', ');
     else if ((m = /^(\d+) (.+)$/.exec(k)) && D[m[2]]) r = `${m[1]} ${D[m[2]]}`; // 13 Rajab
     else if ((m = /^(.+) (\d+)$/.exec(k)) && D[m[1]]) r = `${D[m[1]]} ${m[2]}`; // Al-Baqarah 6
     else for (const [re, to] of P) { if (m = re.exec(k)) { r = to.replace(/\{(\d)\}/g, (_, i) => tr(m[+i + 1])); break; } }
+    }
     if (memo.size > 2000) memo.clear(); memo.set(k, r);
   }
   return a + r + b;
@@ -36,6 +42,7 @@ export async function initLang() {
     const [j, SUR] = await Promise.all([load(S.lang), load('surahs')]); D = j.t; src = j.src || {};
     if (S.lang === 'ar') for (const s of SUR) D[s[0]] = s[1];
   } catch { D = null; h.lang = 'en'; h.dir = 'ltr'; return; }
+  for (const w of [...DAYS, ...MON]) { DATE[w] = D[w] || w; DATE[w.slice(0, 3)] = DATE[w].slice(0, 3); } DATE.Sept = DATE.Sep; if (D.May) DATE.May = D.May;
   P = Object.entries(D).filter(([k]) => /\{\d\}/.test(k)).sort((a, b) => b[0].replace(/\{\d\}/g, '').length - a[0].replace(/\{\d\}/g, '').length)
     .map(([k, v]) => [new RegExp('^' + k.split(/\{\d\}/).map(esc).join('([\\s\\S]+?)') + '$'), v]);
   walk(document.body);

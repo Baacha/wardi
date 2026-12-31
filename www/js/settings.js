@@ -1,7 +1,8 @@
 // Every adjustment in one place. Groups open in place and show their current value when closed.
-import { $, $$, S, save, esc, icon, toast, EMBED, NATIVE, putAudio, getAudio, delAudio, applyTheme, today, addDay, CAN_BUZZ } from './core.js';
+import { $, $$, S, save, esc, icon, toast, EMBED, NATIVE, putAudio, getAudio, delAudio, applyTheme, today, addDay, CAN_BUZZ, SWITCH } from './core.js';
 import { hij, MONTHS } from './hijri.js';
 import { LANGS } from './i18n.js';
+import { setup, setLang } from './setup.js';
 import { PRAYERS, METHODS, methodName, toggleAzan, preview, exportIcs, placeDialog, locate, render as drawPrayer } from './prayer.js';
 import { RIWAYAT, setRate, setRiwaya, saveMushaf } from './quran.js';
 import { SETS, add, bell } from './tasbih.js';
@@ -22,6 +23,7 @@ export async function render(arg) {
   v.innerHTML = `<div class="wrap pg">
   ${grp('look', 'sun', 'Appearance', THEMES[S.theme], `<div class="seg3" role="group" aria-label="Light or dark">${Object.entries(THEMES).map(([k, l]) => `<button data-th="${k}" aria-pressed="${S.theme === k}">${l}</button>`).join('')}</div>`)}
   ${grp('lang', 'lang', 'Language', LANGS[S.lang], `<div class="seg3" role="group" aria-label="Language">${Object.entries(LANGS).map(([k, l]) => `<button data-lg="${k}" data-raw lang="${k}" aria-pressed="${S.lang === k}">${l}</button>`).join('')}</div>`)}
+  ${EMBED ? '' : grp('perm', 'check', 'Permissions', 'Set up location, compass and alerts', '<button class="wide" id="s-perm">Set up location, compass and alerts</button>')}
   ${grp('place', 'pin', 'Location', `${esc(S.place.name)}, ${S.auto && S.place.src === 'gps' ? 'found automatically' : S.place.src === 'zone' ? 'from your time zone' : S.place.src === 'city' ? 'chosen by you' : S.auto ? 'automatic' : 'chosen by you'}`, `${EMBED ? '' : chk('s-auto', S.auto, 'Find my location automatically', 'Checked each time Wardi opens. It stays on this device.')}<div class="row"><button id="s-place">Choose a city</button>${EMBED ? '' : `<button id="s-gps">${icon('pin')}Update now</button>`}</div>`)}
   ${grp('azan', 'bell', 'Azan', S.on ? `On, ${VOICE[S.voice]}${off ? `, ${off} silenced` : ''}` : 'Off', `
     <p class="fine">${NATIVE ? 'The alert plays about 28 seconds, the most iPhone allows. Tap it for the full azan. Open Wardi every two days to keep it going. If it is silent, check the ring switch, and allow Wardi in iPhone Settings, Focus, Sleep.' : 'The azan sounds while Wardi is open on your screen. A web app can’t ring once it is closed, so add the times to your calendar for alerts then.'}</p>
@@ -39,9 +41,9 @@ export async function render(arg) {
     ${chk('r-iftar', S.rem.iftar, 'Iftar, in Ramadan')}${num('r-iftarT', S.rem.iftarT, 'Before Maghrib', 60)}
     ${chk('r-suhur', S.rem.suhur, 'Suhoor, in Ramadan')}${num('r-suhurT', S.rem.suhurT, 'Before Fajr')}
     ${chk('r-score', S.rem.score, 'Scorecard before sleep')}${hm('r-scoreT', S.rem.scoreT, 'At')}`)}
-  ${grp('azkar', 'azkar', 'Azkar', [S.azkarOn.m && 'morning', S.azkarOn.e && 'evening', S.azkarOn.s && 'sleep'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + (S.azkarOn.m || S.azkarOn.e || S.azkarOn.s ? ' reminders' : 'Reminders off'), `${chk('s-m-on', S.azkarOn.m, 'Morning reminder')}${num('s-m-t', S.azkarAfter.m, 'After Fajr')}${chk('s-e-on', S.azkarOn.e, 'Evening reminder')}${num('s-e-t', S.azkarAfter.e, 'After Asr')}${chk('s-s-on', S.azkarOn.s, 'Before sleep reminder')}${num('s-s-t', S.azkarAfter.s, 'After Isha', 300)}${S.lang === 'ar' ? '' : chk('s-en', S.english, 'Show English meaning')}`)}
+  ${grp('azkar', 'azkar', 'Azkar', [S.azkarOn.m && 'morning', S.azkarOn.e && 'evening', S.azkarOn.s && 'sleep'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + (S.azkarOn.m || S.azkarOn.e || S.azkarOn.s ? ' reminders' : 'Reminders off'), `${chk('s-m-on', S.azkarOn.m, 'Morning reminder')}${num('s-m-t', S.azkarAfter.m, 'After Fajr')}${chk('s-e-on', S.azkarOn.e, 'Evening reminder')}${num('s-e-t', S.azkarAfter.e, 'After Asr')}${chk('s-s-on', S.azkarOn.s, 'Before sleep reminder')}${num('s-s-t', S.azkarAfter.s, 'After Isha', 300)}${S.lang === 'ar' ? '' : chk('s-en', S.english, S.lang === 'so' ? 'Muuji macnaha' : 'Show English meaning')}`)}
   ${grp('tasbih', 'tasbih', 'Tasbih', `Count to ${t.goal || 'any number'}${t.ms ? ', sound' : ''}${t.mv && CAN_BUZZ ? ', vibration' : ''}`, `<label for="s-ts">Dhikr to count</label>${sel('s-ts', t.set, [...Object.entries(SETS).map(([k, x]) => [k, x[0]]), ...t.custom.map((c, i) => ['c' + i, c[1] || c[0]])])}
-    ${num('s-tg', t.goal, '<span>Count to<small>For a single dhikr. 0 for no limit.</small></span>', 100000, '')}<h3>At 33, 66, 99, 100 and 1,000</h3>${chk('s-ms', t.ms, 'Play a bell')}${navigator.audioSession && !NATIVE ? chk('s-loud', t.loud, 'Even when the phone is on silent', 'Leave this off if you count in the mosque.') : ''}${CAN_BUZZ ? chk('s-mv', t.mv, 'Vibrate') + chk('s-buzz', S.buzz, 'Also vibrate on each count') : ''}<div class="row"><button id="s-bell">${icon('play')}Hear the bell</button></div>
+    ${num('s-tg', t.goal, '<span>Count to<small>For a single dhikr. 0 for no limit.</small></span>', 100000, '')}<h3>At 33, 66, 99, 100 and 1,000</h3>${chk('s-ms', t.ms, 'Play a bell')}${navigator.audioSession && !NATIVE ? chk('s-loud', t.loud, 'Even when the phone is on silent', 'Leave this off if you count in the mosque.') : ''}${CAN_BUZZ ? chk('s-mv', t.mv, 'Vibrate when a dhikr is complete', SWITCH ? 'If you feel nothing, turn on System Haptics in iPhone Settings, Sounds & Haptics.' : '').replace('type="checkbox"', 'type="checkbox" switch') + chk('s-buzz', S.buzz, 'Also vibrate on each count') : ''}<div class="row"><button id="s-bell">${icon('play')}Hear the bell</button></div>
     <h3>Your own dhikr</h3>${t.custom.map((c, i) => `<div class="line"><span class="ar" dir="auto" data-raw>${esc(c[0])}</span><button data-dc="${i}">Delete</button></div>`).join('') || '<p class="fine">None added yet.</p>'}
     <div class="row"><button id="s-ta">Add your own</button><button id="s-tz">Clear today’s count (${t.days[today()] || 0})</button></div>`)}
   ${grp('quran', 'quran', 'Quran', `${RIWAYAT[S.riwaya][0]}, ${S.rate}× speed`, `<label for="s-r">Riwayah of Sheikh Abdur-Rasheed Sufi</label>${sel('s-r', S.riwaya, Object.entries(RIWAYAT).map(([k, x]) => [k, x[0]]))}<p class="fine">The Mushaf pages are in Hafs. In another riwayah some words will sound different from the page.</p>
@@ -51,8 +53,9 @@ export async function render(arg) {
   if (arg) $(`[data-g="${arg}"]`, v)?.scrollIntoView({ block: 'start' });
   const again = () => { save(); drawPrayer(); render(); };
   $$('[data-th]', v).forEach(b => b.onclick = () => { S.theme = b.dataset.th; applyTheme(); again(); });
-  $$('[data-lg]', v).forEach(b => b.onclick = () => { if (S.lang === b.dataset.lg) return; S.lang = b.dataset.lg; save(); sessionStorage.nosplash = 1; location.reload(); });
-  $('#s-place').onclick = placeDialog; $('#s-gps')?.addEventListener('click', locate);
+  $$('[data-lg]', v).forEach(b => b.onclick = () => setLang(b.dataset.lg));
+  $('#s-perm')?.addEventListener('click', () => setup(() => render()));
+  $('#s-place').onclick = placeDialog; $('#s-gps')?.addEventListener('click', () => locate());
   $('#s-on').onclick = async () => { await toggleAzan(); render(); };
   $('#s-test').onclick = () => preview('azan'); $('#s-iq').onclick = () => preview('iqama');
   $('#s-ics')?.addEventListener('click', exportIcs); $('#s-off')?.addEventListener('click', saveMushaf);

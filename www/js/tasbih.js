@@ -1,4 +1,4 @@
-import { $, $$, S, save, esc, icon, toast, buzz, openDialog, closeDialog, today } from './core.js';
+import { $, $$, S, save, esc, icon, toast, buzz, overlay, openDialog, closeDialog, today } from './core.js';
 const AFTER = [['سُبْحَانَ اللَّهِ', 'SubhanAllah', 33], ['الْحَمْدُ لِلَّهِ', 'Alhamdulillah', 33], ['اللَّهُ أَكْبَرُ', 'Allahu akbar', 33], ['لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', 'La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu, wa huwa ala kulli shay’in qadir', 1, 'La ilaha illallah']];
 const MILES = [33, 66, 99, 100];
 const mile = n => MILES.includes(n) || (n > 0 && n % 1000 === 0);
@@ -17,9 +17,9 @@ export function render() {
   <div class="tgrid"><div class="twho"><h1 class="ar${ar.length > 50 ? ' long' : ''}" lang="ar" dir="rtl">${esc(ar)}</h1><p class="tl">${esc(en)}</p>
     ${st.length === 1 && x.set[0] !== 'c' ? `<div class="goals" role="group" aria-label="Count to">${[33, 100, 1000].map(g => `<button data-goal="${g}" aria-pressed="${goal === g}">${g.toLocaleString()}</button>`).join('')}</div>` : ''}
     ${st.length > 1 ? `<ol class="steps">${st.map((s, i) => `<li class="${i < x.step ? 'done' : i === x.step ? 'cur' : ''}">${s[3] || s[1]}<b>${s[2]}</b></li>`).join('')}</ol>` : ''}</div>
-  <button id="t-tap" aria-label="Count one">${beads(x.n, goal)}<span class="big num" id="t-n">${x.n}</span><span class="of">${goal ? `of ${goal}` : 'no limit'}</span></button>
+  <div class="hp"><button id="t-tap" aria-label="Count one">${beads(x.n, goal)}<span class="big num" id="t-n">${x.n}</span><span class="of">${goal ? `of ${goal}` : 'no limit'}</span></button></div>
   <div class="tside"><p class="tot"><b class="num" id="t-day">${day}</b> counted today</p><div class="row"><button id="t-undo">${icon('undo')}Undo</button><button id="t-reset">Start again</button>${x.set[0] === 'c' && /\d/.test(x.set) ? '<button id="t-del">Delete this one</button>' : ''}</div><a class="btn quiet" href="#settings/tasbih">${icon('settings')}Tasbih settings</a></div></div></div>`;
-  $('#t-tap').onclick = count;
+  $('#t-tap').onclick = count; overlay($('#t-tap'), S.buzz || (x.mv && marks()));
   $('#t-undo').onclick = undo;
   $('#t-reset').onclick = () => { x.n = x.step = 0; save(); render(); };
   $$('[data-goal]').forEach(b => b.onclick = () => { x.goal = +b.dataset.goal; if (x.n >= x.goal) x.n = 0; save(); render(); });
@@ -27,6 +27,11 @@ export function render() {
   $('#t-del')?.addEventListener('click', () => { x.custom.splice(+x.set.slice(1), 1); x.set = 'after'; x.n = x.step = 0; save(); render(); });
   $$('[data-set]').forEach(b => b.onclick = () => { if (x.set === b.dataset.set) return; x.set = b.dataset.set; x.n = x.step = 0; save(); render(); });
   $('.chips [aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function marks() { // whether the next press completes a set or reaches a milestone
+  const st = steps(), x = t(); let { n, step } = x;
+  if (st[step][2] && n >= st[step][2]) { n = 0; step = (step + 1) % st.length; }
+  n++; return !!mile(st.slice(0, step).reduce((a, c) => a + c[2], 0) + n) || (st[step][2] !== 0 && n >= st[step][2]);
 }
 export function count() {
   const st = steps(), x = t(), g = st[x.step][2];
