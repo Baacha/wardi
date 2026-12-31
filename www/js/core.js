@@ -11,12 +11,13 @@ export const NATIVE = window.WardiNative || null;
 const KEY = 'wird.v1';
 const defaults = {
   place: { name: 'Makkah', country: 'Saudi Arabia', iso: 'SA', lat: 21.427, lng: 39.826, tz: 'Asia/Riyadh', src: 'sample' },
-  auto: true, located: 0, theme: 'auto',
+  auto: true, located: 0, theme: 'auto', lang: 'en',
   method: 'auto', asr: 'Shafi', hijri: 0,
   on: false, voice: 'adhan-makkah',
   bell: { fajr: 1, dhuhr: 1, asr: 1, maghrib: 1, isha: 1 },
   iqama: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 },
   azkarOn: { m: 1, e: 1, s: 0 }, azkarAfter: { m: 20, e: 20, s: 90 }, white: 1,
+  rem: { duha: 1, duhaA: '09:45', duhaB: '11:20', witr: 1, witrT: 60, iftar: 1, iftarT: 10, suhur: 1, suhurT: 45, score: 1, scoreT: '22:00' }, score: {},
   fired: {},
   page: 1, marks: [], notes: [], khatmah: null, khatmahs: 0, read: { d: '', p: [] }, days: {}, azdone: {}, riwaya: 'hafs', track: 1, pos: 0, rate: 1,
   tasbih: { set: 'after', step: 0, n: 0, custom: [], days: {}, goal: 100, mv: 1, ms: 1, loud: 0 }, buzz: true,
@@ -73,7 +74,7 @@ const P = {
   settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100"/>',
   recent: '<path d="M12 7v5l3.500 2"/><path d="M3.500 12a8.500 8.500 0 1 0 2.600-6.100L3.500 8.500M3.500 4v4.500H8"/>', note: '<path d="M14 3H5v18h14v-9M9 9h4M9 13h3M20.500 4.500l-7 7-.5 3 3-.5 7-7z"/>',
   stats: '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>', learn: '<circle cx="12" cy="12" r="9.500"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .9-1 1.700M12 17v.2"/>',
-  about: '<circle cx="12" cy="12" r="9.500"/><path d="M12 11v6M12 7.200v.2"/>', share: '<path d="M12 15V3M8 6.500 12 3l4 3.500M6 11H4.500v10h15V11H18"/>', check: '<path d="m5 12.500 4.500 4.500L19 7"/>', bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>', cal: '<path d="M4 5.500h16V21H4zM4 10h16M8 3v4M16 3v4"/>', moon: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  about: '<circle cx="12" cy="12" r="9.500"/><path d="M12 11v6M12 7.200v.2"/>', share: '<path d="M12 15V3M8 6.500 12 3l4 3.500M6 11H4.500v10h15V11H18"/>', check: '<path d="m5 12.500 4.500 4.500L19 7"/>', bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>', score: '<path d="M9 4H5v17h14V4h-4M9 2.500h6v4H9zM8.500 13.500l2.500 2.500 4.500-5"/>', lang: '<circle cx="12" cy="12" r="9.500"/><path d="M2.500 12h19M12 2.500c3 3 3.800 6 3.800 9.500S15 18.500 12 21.500C9 18.500 8.200 15.500 8.200 12S9 5.500 12 2.500z"/>', cal: '<path d="M4 5.500h16V21H4zM4 10h16M8 3v4M16 3v4"/>', moon: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
   prayer: '<path d="M3 21h18M5 21v-8h14v8M5 13c0-4 4-5 7-9 3 4 7 5 7 9M12 4V2M10 21v-3a2 2 0 0 1 4 0v3"/>',
   quran: '<path d="M12 6c-2-2-5-2.500-9-2.500V18c4 0 7 .5 9 2.500 2-2 5-2.500 9-2.500V3.500C17 3.500 14 4 12 6zM12 6v14.500"/>',
   tasbih: '<circle cx="12" cy="3.800" r="1.800"/><circle cx="17.500" cy="6" r="1.800"/><circle cx="19.600" cy="11" r="1.800"/><circle cx="17.500" cy="16" r="1.800"/><circle cx="6.500" cy="6" r="1.800"/><circle cx="4.400" cy="11" r="1.800"/><circle cx="6.500" cy="16" r="1.800"/><path d="M8 17.500 12 19l4-1.500M12 19v4"/>',
@@ -86,7 +87,7 @@ const P = {
   left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>', mark: '<path d="M6 3h12v18l-6-5-6 5z"/>',
   list: '<path d="M4 6h16M4 12h16M4 18h16"/>', undo: '<path d="M4 9h10a6 6 0 0 1 0 12H8M4 9l5-5M4 9l5 5"/>', pin: '<path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.500"/>'
 };
-export const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+export const icon = n => `<svg class="ic i-${n}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
 // --- time zone helpers -------------------------------------------------
 export const ymd = (d, tz) => {
@@ -97,7 +98,8 @@ export const minutesIn = (d, tz) => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, +x.value]));
   return p.hour * 60 + p.minute + p.second / 60;
 };
-export const clock = (d, tz) => new Intl.DateTimeFormat(undefined, { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(d);
+export const clock = (d, tz) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+export const loc = () => S.lang === 'ar' ? 'ar-u-ca-gregory-nu-latn' : S.lang === 'so' ? 'so' : 'en-GB';
 export const addDay = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const today = () => ymd(new Date(), S.place.tz);
 
