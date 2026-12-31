@@ -14,10 +14,10 @@
       __defProp(target, name, { get: all[name], enumerable: true });
   };
 
-  // node_modules/@capacitor/core/dist/index.js
+  // ../wird-ios/node_modules/@capacitor/core/dist/index.js
   var ExceptionCode, CapacitorException, getPlatformId, createCapacitor, initCapacitorGlobal, Capacitor, registerPlugin, WebPlugin, encode, decode, CapacitorCookiesPluginWeb, CapacitorCookies, readBlobAsBase64, normalizeHttpHeaders, buildUrlParams, buildRequestInit, CapacitorHttpPluginWeb, CapacitorHttp, SystemBarsStyle, SystemBarType, SystemBarsPluginWeb, SystemBars;
   var init_dist = __esm({
-    "node_modules/@capacitor/core/dist/index.js"() {
+    "../wird-ios/node_modules/@capacitor/core/dist/index.js"() {
       (function(ExceptionCode2) {
         ExceptionCode2["Unimplemented"] = "UNIMPLEMENTED";
         ExceptionCode2["Unavailable"] = "UNAVAILABLE";
@@ -528,14 +528,14 @@
     }
   });
 
-  // node_modules/@capacitor/local-notifications/dist/esm/web.js
+  // ../wird-ios/node_modules/@capacitor/local-notifications/dist/esm/web.js
   var web_exports = {};
   __export(web_exports, {
     LocalNotificationsWeb: () => LocalNotificationsWeb
   });
   var LocalNotificationsWeb;
   var init_web = __esm({
-    "node_modules/@capacitor/local-notifications/dist/esm/web.js"() {
+    "../wird-ios/node_modules/@capacitor/local-notifications/dist/esm/web.js"() {
       init_dist();
       LocalNotificationsWeb = class extends WebPlugin {
         constructor() {
@@ -757,7 +757,7 @@
     }
   });
 
-  // node_modules/@capacitor/geolocation/dist/esm/web.js
+  // ../wird-ios/node_modules/@capacitor/geolocation/dist/esm/web.js
   var web_exports2 = {};
   __export(web_exports2, {
     Geolocation: () => Geolocation,
@@ -765,7 +765,7 @@
   });
   var GeolocationWeb, Geolocation;
   var init_web2 = __esm({
-    "node_modules/@capacitor/geolocation/dist/esm/web.js"() {
+    "../wird-ios/node_modules/@capacitor/geolocation/dist/esm/web.js"() {
       init_dist();
       GeolocationWeb = class extends WebPlugin {
         constructor() {
@@ -864,7 +864,7 @@
     }
   });
 
-  // node_modules/@capacitor/geolocation/dist/esm/location-button.js
+  // ../wird-ios/node_modules/@capacitor/geolocation/dist/esm/location-button.js
   var location_button_exports = {};
   __export(location_button_exports, {
     registerLocationButtonElement: () => registerLocationButtonElement
@@ -6522,7 +6522,7 @@
   }
   var FirstFrameDeadline, hostState, contracts, IslandLifecycle, NATIVE_PRESENTATION, ACCESSIBILITY_FACE_STYLE, IslandPresentation, MAX_REFUSALS, REFUSAL_WINDOW_MS, LayoutRefusals, styleMemo, planMemos, readStyles, readMemos, STYLE_READ, readPhasePrototype, LAYER_SELECTOR, DocumentWatcher, NativeEvents, SQUARE, projectBounds, boundsMemo, CONTAINMENT_EPSILON, NativeSession, NativeIslandError, MASK_PROPERTIES, scrollStructure, alphas, ALPHAS_KEPT, colorProbe, canvasProbe, NAMED_EASINGS, nearZero, nearOne, IDENTITY, ANGLE_UNITS, paintedElementNames, pseudoEscapes, COLOR_STOP, geometryFacts, TRANSLUCENT_LAYER, sceneReadScope, MAX_TRANSITION_TAG_LENGTH, IDLE_FOLLOW_FRAMES, IDLE_FOLLOW_MS, WATCH_FRAMES, ACTIVE_WATCH_MS, IDLE_WATCH_MS, SCROLL_IDLE_MS, FrameLoop, INACTIVE_ATTRIBUTE, APPROXIMATED_ATTRIBUTE, IslandStatus, BOX_KEYS, scriptScrollersAtRest, scrollAxes, SCROLL_SETTLE_MS, ScrollOffsets, FENCE_RANGE, FENCE_SENTINEL_Y, ignore, NativeLink, HYDRATION_PROBE_FRAMES, CompositionObserver, scriptedAnimations, SCRIPTED_ANIMATION_WATCH, keyframeImpacts, keyframeImpactsUnwatched, INLINE_TRANSLATION, TRANSLATE_DECLARATION, KEYFRAME_TIMING_FIELDS, contextMemo, nearestContextMemo, planMemo, freshPlanMemo, topLayerRoots, topLayerSequence, topLayerOrder, STRUCTURAL, StyleScope, readingAhead, watchingSheets, selectorReads, SELECTOR_KINDS, sheetReads, sheetTexts, NONE, UNMATCHED_BATCH, SCOPED_STATE_EVENTS, STYLE_STATE_EVENTS, PageWatch, MIN_SAMPLED_SCALE, lengthZoom, MATCH_PX, PointerDrags, APPLY_LATENCY_SAMPLES, MAX_MOTION_LEAD_FRAMES, RunningEffects, BACKGROUND_PROPERTIES, TRANSPARENT_PAINT, UNFOLLOWED_STICKY, above, touchable, notCarrying, SIDES, CROSS_PATH_OVERLAP_REASON, COMPLEX_OVERLAP_REASON, MAX_PAINT_PASSES, MASK_OVERRIDDEN, BACKGROUND_INSEPARABLE, CLIP_ATTRIBUTE, BACKGROUND_ATTRIBUTE, RuntimeWrites, RuntimePaint, IDENTITY4, LayerBuilder, DECORATION_REACH, RegionPlan, IslandRegionPlan, RegionWriter, MotionPlan, ScenePlanes, SceneFacts, RESTING_INPUTS, ScenePlanner, DESCENDANT_NEUTRAL, HOLD_LIMIT_MS, NO_ANIMATIONS, NO_CHANGES, SCROLL_PLAN_INTERVAL_MS, CURTAIN_PLAN_INTERVAL_MS, StackingService, NATIVE_ISLANDS_TRANSPORT_PRIORITY, DEFAULT_INITIALIZATION, RESTYLING_MEDIA, NativeIslandsRuntime, nativeIslandsRuntime, LAYOUT_ATTRIBUTES, definitionState, CommandFailures, ANDROID_DIRECT_CHANNELS, DEFAULT_METHODS, REGISTERED_PLUGIN_PROXIES, TEXT_TYPES, STYLE_PROPERTIES, OBSERVED_ATTRIBUTES, OBSERVED_STYLES, HEX_COLOR, RGB_COLOR, installedStyleRoots;
   var init_location_button = __esm({
-    "node_modules/@capacitor/geolocation/dist/esm/location-button.js"() {
+    "../wird-ios/node_modules/@capacitor/geolocation/dist/esm/location-button.js"() {
       init_dist();
       FirstFrameDeadline = class {
         constructor(timeoutMs, onTimeout) {
@@ -12316,10 +12316,10 @@
     }
   });
 
-  // node_modules/@capacitor/haptics/dist/esm/definitions.js
+  // ../wird-ios/node_modules/@capacitor/haptics/dist/esm/definitions.js
   var ImpactStyle, NotificationType;
   var init_definitions = __esm({
-    "node_modules/@capacitor/haptics/dist/esm/definitions.js"() {
+    "../wird-ios/node_modules/@capacitor/haptics/dist/esm/definitions.js"() {
       (function(ImpactStyle2) {
         ImpactStyle2["Heavy"] = "HEAVY";
         ImpactStyle2["Medium"] = "MEDIUM";
@@ -12333,14 +12333,14 @@
     }
   });
 
-  // node_modules/@capacitor/haptics/dist/esm/web.js
+  // ../wird-ios/node_modules/@capacitor/haptics/dist/esm/web.js
   var web_exports3 = {};
   __export(web_exports3, {
     HapticsWeb: () => HapticsWeb
   });
   var HapticsWeb;
   var init_web3 = __esm({
-    "node_modules/@capacitor/haptics/dist/esm/web.js"() {
+    "../wird-ios/node_modules/@capacitor/haptics/dist/esm/web.js"() {
       init_dist();
       init_definitions();
       HapticsWeb = class extends WebPlugin {
@@ -12398,14 +12398,14 @@
     }
   });
 
-  // node_modules/@capacitor/app/dist/esm/web.js
+  // ../wird-ios/node_modules/@capacitor/app/dist/esm/web.js
   var web_exports4 = {};
   __export(web_exports4, {
     AppWeb: () => AppWeb
   });
   var AppWeb;
   var init_web4 = __esm({
-    "node_modules/@capacitor/app/dist/esm/web.js"() {
+    "../wird-ios/node_modules/@capacitor/app/dist/esm/web.js"() {
       init_dist();
       AppWeb = class extends WebPlugin {
         constructor() {
@@ -12456,10 +12456,10 @@
   // native.js
   init_dist();
 
-  // node_modules/@capacitor/local-notifications/dist/esm/index.js
+  // ../wird-ios/node_modules/@capacitor/local-notifications/dist/esm/index.js
   init_dist();
 
-  // node_modules/@capacitor/local-notifications/dist/esm/definitions.js
+  // ../wird-ios/node_modules/@capacitor/local-notifications/dist/esm/definitions.js
   var Weekday;
   (function(Weekday2) {
     Weekday2[Weekday2["Sunday"] = 1] = "Sunday";
@@ -12471,15 +12471,15 @@
     Weekday2[Weekday2["Saturday"] = 7] = "Saturday";
   })(Weekday || (Weekday = {}));
 
-  // node_modules/@capacitor/local-notifications/dist/esm/index.js
+  // ../wird-ios/node_modules/@capacitor/local-notifications/dist/esm/index.js
   var LocalNotifications = registerPlugin("LocalNotifications", {
     web: () => Promise.resolve().then(() => (init_web(), web_exports)).then((m) => new m.LocalNotificationsWeb())
   });
 
-  // node_modules/@capacitor/geolocation/dist/esm/index.js
+  // ../wird-ios/node_modules/@capacitor/geolocation/dist/esm/index.js
   init_dist();
 
-  // node_modules/@capacitor/synapse/dist/synapse.mjs
+  // ../wird-ios/node_modules/@capacitor/synapse/dist/synapse.mjs
   function s(t) {
     t.CapacitorUtils.Synapse = new Proxy(
       {},
@@ -12526,21 +12526,21 @@
     typeof window > "u" || (window.CapacitorUtils = window.CapacitorUtils || {}, window.Capacitor !== void 0 && !t ? s(window) : window.cordova !== void 0 && u(window));
   }
 
-  // node_modules/@capacitor/geolocation/dist/esm/index.js
+  // ../wird-ios/node_modules/@capacitor/geolocation/dist/esm/index.js
   var Geolocation2 = registerPlugin("Geolocation", {
     web: () => Promise.resolve().then(() => (init_web2(), web_exports2)).then((m) => new m.GeolocationWeb())
   });
   void Promise.resolve().then(() => (init_location_button(), location_button_exports)).then((m) => m.registerLocationButtonElement(Geolocation2));
   f();
 
-  // node_modules/@capacitor/haptics/dist/esm/index.js
+  // ../wird-ios/node_modules/@capacitor/haptics/dist/esm/index.js
   init_dist();
   init_definitions();
   var Haptics = registerPlugin("Haptics", {
     web: () => Promise.resolve().then(() => (init_web3(), web_exports3)).then((m) => new m.HapticsWeb())
   });
 
-  // node_modules/@capacitor/app/dist/esm/index.js
+  // ../wird-ios/node_modules/@capacitor/app/dist/esm/index.js
   init_dist();
   var App = registerPlugin("App", {
     web: () => Promise.resolve().then(() => (init_web4(), web_exports4)).then((m) => new m.AppWeb())

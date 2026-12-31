@@ -77,7 +77,7 @@ async function play(n, at = 0) {
   loaded = k; au.src = blobUrl || url(); au.playbackRate = S.rate; bar();
   const from = S.pos; if (from > 3) au.addEventListener('loadedmetadata', () => { au.currentTime = from; }, { once: true });
   try { await au.play(); } catch (e) { if (e.name !== 'AbortError') fail(); }
-  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: `Surah ${SUR[S.track - 1][0]}`, artist: 'Sheikh Abdur-Rasheed Sufi', album: RIWAYAT[S.riwaya][0], artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: `Surah ${SUR[S.track - 1][0]}`, artist: 'Sheikh Abdur-Rasheed Sufi', album: RIWAYAT[S.riwaya][0], artwork: [{ src: 'icons/wardi-512.png', sizes: '512x512', type: 'image/png' }] });
 }
 const fail = () => { const m = $('#a-t'); if (m) m.textContent = navigator.onLine ? 'The recitation didn’t load. Try again in a moment.' : 'You’re offline. The recitation needs a connection.'; };
 function bar() {
