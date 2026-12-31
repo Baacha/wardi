@@ -37,6 +37,7 @@ if (saved?.mark && !saved.marks) S.marks = [{ page: saved.mark.page, at: Date.no
 delete S.mark;
 // Once, for people who had Wardi before the azan came on by itself.
 if (!S.v) { S.v = 2; if (saved) S.on = true; if ('switch' in HTMLInputElement.prototype && !navigator.vibrate && !NATIVE) S.buzz = false; }
+if (S.v < 3) { S.v = 3; S.lang = 'en'; } // once: everyone starts from English again
 export const applyTheme = () => { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.dataset.theme = S.theme; };
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 

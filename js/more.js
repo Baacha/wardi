@@ -100,7 +100,7 @@ export const learn = { render() {
   $('#v-learn').innerHTML = `<div class="wrap pg"><ol class="steps2">${L.map(([h, t]) => `<li><b>${h}</b><p>${t}</p></li>`).join('')}</ol></div>`;
 } };
 export const about = { render() {
-  $('#v-about').innerHTML = `<div class="wrap pg"><p style="text-align:center"><img src="icons/wardi-192.png" alt="" width="120" style="border-radius:27px"></p><h2 style="text-align:center;margin-top:8px">Wardi <span class="ar" lang="ar">وردي</span></h2><p style="text-align:center;margin:auto">Powered by Hassan Basha</p>
+  $('#v-about').innerHTML = `<div class="wrap pg"><div class="art about"></div><h2 style="text-align:center;margin-top:8px">Wardi <span class="ar" lang="ar">وردي</span></h2><p style="text-align:center;margin:auto">Powered by Hassan Basha</p>
     <h2>Where everything comes from</h2><p><b>Mushaf:</b> the 604 pages of the Madinah Mushaf, in the fonts of the King Fahd Glorious Quran Printing Complex.</p><p><b>Recitation:</b> Sheikh Abdur-Rasheed Sufi, streamed from mp3quran.net.</p><p><b>Azkar:</b> Hisn al-Muslim, with a source under each one.</p><p><b>Prayer times and qibla:</b> calculated on your device with the open-source Adhan library. Check them against your local mosque.</p>
     <h2>Your information</h2><p>Your location, counts, notes and bookmarks stay on this device. Wardi has no accounts, adverts or tracking. The recitation is fetched from mp3quran.net when you press play.</p></div>`;
 } };
