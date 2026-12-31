@@ -1,5 +1,6 @@
 // The smaller pages behind the side menu: khatmah, index and bookmarks, notes, statistics, guide, about, share.
 import { $, $$, S, save, esc, icon, load, toast, today, addDay, EMBED, NATIVE } from './core.js';
+import { hij, next, gap, fastStart, EVENTS, MONTHS, MONTHS_AR } from './hijri.js';
 const date = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const go = p => { S.page = p; save(); location.hash = 'quran'; };
 const surah = (SUR, p) => { let i = 113; while (SUR[i][4] > p) i--; return SUR[i][0]; };
@@ -61,6 +62,25 @@ export const notes = { async render(page, verse) {
   $$('[data-x]', v).forEach(b => b.onclick = sure('Tap again to delete', () => { S.notes = S.notes.filter(n => n.id !== +b.dataset.x); save(); notes.render(); }));
 } };
 
+// --- Islamic calendar ----------------------------------------------------
+let first = '';
+export const calendar = { render(keep) {
+  const t = today(), h0 = hij(t); if (!keep || !first) first = addDay(t, 1 - h0.d);
+  const h = hij(first), D = []; for (let x = first; hij(x).m === h.m; x = addDay(x, 1)) D.push(x);
+  const g = (x, o) => new Date(x + 'T12:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', ...o }), ev = d => EVENTS.find(e => e[0] === h.m && e[1] === d), f = fastStart(h), white = d => f && d >= f && d <= 15;
+  const left = x => { const n = gap(t, x); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`; };
+  let w = t; while (!(fastStart(hij(w)) && hij(w).d >= fastStart(hij(w)) && hij(w).d <= 15)) w = addDay(w, 1);
+  const soon = [[w, 'Ayyam al-Bid, recommended fasts'], ...EVENTS.map(e => [next(e[0], e[1], t), e[2]])].filter(x => x[0]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  $('#v-calendar').innerHTML = `<div class="wrap pg cal"><div class="chd"><button class="icon" data-mv="-1" aria-label="Previous month">${icon('left')}</button><div><h2>${MONTHS[h.m - 1]} ${h.y}<span lang="ar">${MONTHS_AR[h.m - 1]}</span></h2><p>${g(D[0], { day: 'numeric', month: 'short' })} to ${g(D.at(-1), { day: 'numeric', month: 'short', year: 'numeric' })}</p></div><button class="icon" data-mv="1" aria-label="Next month">${icon('right')}</button></div>
+    <div class="cg cw" aria-hidden="true">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<span>${x}</span>`).join('')}</div>
+    <ol class="cg">${D.map((x, i) => { const e = ev(i + 1), a = `${i + 1} ${MONTHS[h.m - 1]}, ${g(x, { weekday: 'long', day: 'numeric', month: 'long' })}${e ? ', ' + e[2] : ''}${white(i + 1) ? ', recommended fast' : ''}`; return `<li${i ? '' : ` style="grid-column:${new Date(x + 'T12:00Z').getUTCDay() + 1}"`} class="${x === t ? 'now ' : ''}${e ? 'ev ' : ''}${white(i + 1) ? 'wh' : ''}"${x === t ? ' aria-current="date"' : ''} title="${esc(a)}"><b>${i + 1}</b><small>${g(x, { day: 'numeric' })}</small></li>`; }).join('')}</ol>
+    <p class="key"><span class="k1"></span>Special day<span class="k2"></span>Ayyam al-Bid fast</p>${h.y !== h0.y || h.m !== h0.m ? '<button id="c-t">Back to this month</button>' : ''}
+    <h2>Coming up</h2><ul class="soon">${soon.map(([x, l]) => `<li><div><b>${l}</b><small>${g(x, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</small></div><span class="num">${left(x)}</span></li>`).join('')}</ul>
+    <p class="fine">Dates follow the Umm al-Qura calendar. Ramadan and Eid depend on the moon being sighted, so follow the announcement where you live.</p><div class="row"><a class="btn" href="#settings/dates">Adjust the Hijri date</a></div></div>`;
+  $$('[data-mv]').forEach(b => b.onclick = () => { first = +b.dataset.mv > 0 ? addDay(D.at(-1), 1) : (() => { const p = addDay(first, -1); return addDay(p, 1 - hij(p).d); })(); calendar.render(true); });
+  $('#c-t')?.addEventListener('click', () => calendar.render());
+} };
+
 // --- statistics ---------------------------------------------------------
 export const stats = { render() {
   const d = today(), wk = [...Array(7)].map((_, i) => addDay(d, i - 6)), T = S.tasbih.days, R = S.days;
@@ -75,7 +95,7 @@ export const stats = { render() {
 
 // --- guide and about ----------------------------------------------------
 export const learn = { render() {
-  const L = [['Let Wardi find you', 'Allow location when asked. Prayer times and the qibla follow you when you travel. To fix one city instead, open Settings, Location.'], ['Turn on the azan', NATIVE ? 'Open Settings, Azan. It sounds even when Wardi is closed. Tap the alert to hear the full azan.' : 'Open Settings, Azan. It sounds while Wardi is open. For alerts when it is closed, add the times to your calendar from the same place.'], ['Read the Mushaf', 'Swipe right for the next page and left to go back. Tap the surah name to jump to any page, juz or surah. The ribbon saves a bookmark.'], ['Listen to Sheikh Abdur-Rasheed Sufi', 'Press play under the page. Tap his name to choose another surah.'], ['Write a note', 'Tap a verse, then Add a note. Find your notes in the menu.'], ['Finish a khatmah', 'Choose how many days. Wardi gives you a daily portion and counts the pages you read.'], ['Count tasbih', 'Tap anywhere on the beads. Undo takes one back. Add your own dhikr in Settings, Tasbih.'], ['Find the qibla', 'Open Prayer, then Qibla, and tap Use phone compass. Hold the phone flat and turn until the Kaaba reaches the top.']];
+  const L = [['Let Wardi find you', 'Allow location when asked. Prayer times and the qibla follow you when you travel. To fix one city instead, open Settings, Location.'], ['Turn on the azan', NATIVE ? 'Open Settings, Azan. It sounds even when Wardi is closed. Tap the alert to hear the full azan.' : 'Open Settings, Azan. It sounds while Wardi is open. For alerts when it is closed, add the times to your calendar from the same place.'], ['Read the Mushaf', 'Swipe right for the next page and left to go back. Tap the surah name to jump to any page, juz or surah. The ribbon saves a bookmark.'], ['Listen to Sheikh Abdur-Rasheed Sufi', 'Press play under the page. Tap his name to choose another surah.'], ['Write a note', 'Tap a verse, then Add a note. Find your notes in the menu.'], ['Finish a khatmah', 'Choose how many days. Wardi gives you a daily portion and counts the pages you read.'], ['Follow the Islamic calendar', 'The home page counts down to Ramadan and reminds you before Ayyam al-Bid. If the moon was sighted on another day, change the Hijri date in Settings, Islamic calendar.'], ['Count tasbih', 'Tap anywhere on the beads. A bell marks 33, 66, 99, 100 and 1,000. Undo takes one back. Add your own dhikr in Settings, Tasbih.'], ['Find the qibla', 'Open Prayer, then Qibla, and tap Use phone compass. Hold the phone flat and turn until the Kaaba reaches the top.']];
   $('#v-learn').innerHTML = `<div class="wrap pg"><ol class="steps2">${L.map(([h, t]) => `<li><b>${h}</b><p>${t}</p></li>`).join('')}</ol></div>`;
 } };
 export const about = { render() {

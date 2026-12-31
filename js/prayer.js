@@ -1,4 +1,5 @@
 import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, ymd, minutesIn, clock, addDay, today, getAudio } from './core.js';
+import { hij, fastStart } from './hijri.js';
 
 export const PRAYERS = [['fajr', 'Fajr', 'الفجر'], ['dhuhr', 'Dhuhr', 'الظهر'], ['asr', 'Asr', 'العصر'], ['maghrib', 'Maghrib', 'المغرب'], ['isha', 'Isha', 'العشاء']];
 const nameOf = k => PRAYERS.find(p => p[0] === k);
@@ -23,8 +24,12 @@ export function eventsFor(day) {
   }
   if (S.azkarOn.m) ev.push({ id: `${day}-m`, kind: 'azkar', k: 'm', at: +t.fajr + S.azkarAfter.m * 6e4 });
   if (S.azkarOn.e) ev.push({ id: `${day}-e`, kind: 'azkar', k: 'e', at: +t.asr + S.azkarAfter.e * 6e4 });
+  if (S.azkarOn.s) ev.push({ id: `${day}-s`, kind: 'azkar', k: 's', at: +t.isha + S.azkarAfter.s * 6e4 });
+  if (S.white) { const h = hij(day), f = fastStart(h); if (f && h.d === f - 1) ev.push({ id: `${day}-w`, kind: 'fast', k: 'w', at: +t.maghrib + 30 * 6e4 }); }
   return ev;
 }
+export const AZ = { m: 'Morning azkar', e: 'Evening azkar', s: 'Azkar before sleep' };
+const FAST = ['Ayyam al-Bid begins tomorrow', 'Make your intention and have suhoor before Fajr.'];
 function nextPrayer(now) {
   const day = today();
   for (const d of [day, addDay(day, 1)]) { const t = timesFor(d); for (const [k, en, ar] of PRAYERS) if (t[k] > now) return { k, en, ar, at: t[k] }; }
@@ -93,12 +98,13 @@ export async function ring(kind, k, preview) {
 }
 export function tick() {
   const now = Date.now(), day = today();
-  const key = day + JSON.stringify([S.place.lat, S.place.lng, S.method, S.asr, S.bell, S.iqama, S.azkarOn, S.azkarAfter]);
+  const key = day + JSON.stringify([S.place.lat, S.place.lng, S.method, S.asr, S.bell, S.iqama, S.azkarOn, S.azkarAfter, S.white, S.hijri]);
   // Yesterday is included because Isha's iqama can fall after midnight.
   if (key !== evKey) { evKey = key; evs = [...eventsFor(addDay(day, -1)), ...eventsFor(day)]; }
   for (const e of evs) if (e.at <= now && now - e.at < 18e4 && e.at >= started && !S.fired[e.id]) {
     S.fired[e.id] = 1; for (const id in S.fired) if (id < addDay(day, -3)) delete S.fired[id]; save();
-    if (e.kind === 'azkar') { onAzkar(e.k); notify(e.k === 'm' ? 'Morning azkar' : 'Evening azkar', 'A few minutes of remembrance', 'azkar'); if (S.on) chime(); }
+    if (e.kind === 'azkar') { onAzkar(e.k); notify(AZ[e.k], 'A few minutes of remembrance', 'azkar'); if (S.on) chime(); }
+    else if (e.kind === 'fast') { toast(FAST[0]); notify(...FAST, 'fast'); if (S.on) chime(); }
     else if (S.on) ring(e.kind, e.k);
   }
   if (day !== curDay) { curDay = day; render(); return; }
@@ -117,10 +123,10 @@ export function planAlerts(now = Date.now()) {
   if (!due.length) return [];
   const voice = S.voice === 'own' ? 'adhan-makkah' : S.voice;
   const list = due.map((e, i) => {
-    const en = e.kind === 'azkar' ? '' : nameOf(e.k)[1];
+    const en = nameOf(e.k)?.[1] || '';
     const [title, body, sound] = e.kind === 'azan' ? [`${en} azan`, S.iqama[e.k] ? `Iqama at ${clock(new Date(e.at + S.iqama[e.k] * 6e4), S.place.tz)}. Tap to hear the full azan.` : 'Tap to hear the full azan.', e.k === 'fajr' ? 'adhan-fajr.wav' : `${voice}.wav`]
-      : e.kind === 'iqama' ? [`${en} iqama`, 'Stand for prayer.', 'chime.wav'] : [e.k === 'm' ? 'Morning azkar' : 'Evening azkar', 'A few minutes of remembrance.', 'chime.wav'];
-    return { id: i + 1, title, body, sound, schedule: { at: new Date(e.at), allowWhileIdle: true }, interruptionLevel: e.kind === 'azkar' ? 'active' : 'timeSensitive', threadIdentifier: e.kind === 'azkar' ? 'azkar' : 'prayer', extra: { kind: e.kind, k: e.k, id: e.id, at: e.at } };
+      : e.kind === 'iqama' ? [`${en} iqama`, 'Stand for prayer.', 'chime.wav'] : e.kind === 'fast' ? [...FAST, 'chime.wav'] : [AZ[e.k], 'A few minutes of remembrance.', 'chime.wav'];
+    return { id: i + 1, title, body, sound, schedule: { at: new Date(e.at), allowWhileIdle: true }, interruptionLevel: nameOf(e.k) ? 'timeSensitive' : 'active', threadIdentifier: nameOf(e.k) ? 'prayer' : e.kind, extra: { kind: e.kind, k: e.k, id: e.id, at: e.at } };
   });
   list.push({ id: 64, title: 'Open Wardi to keep your azan going', body: 'Your scheduled azans end tomorrow. Opening the app sets the next week.', sound: 'chime.wav', schedule: { at: new Date(Math.max(now + 6e4, due.at(-1).at - 864e5 + 6e4)) }, interruptionLevel: 'active', threadIdentifier: 'wird', extra: { kind: 'refresh' } });
   return list;
@@ -149,6 +155,7 @@ export function startNative() {
   NATIVE.LocalNotifications.addListener('localNotificationActionPerformed', ({ notification: n }) => {
     const x = n.extra || {};
     if (x.kind === 'azkar') { onAzkar(x.k); location.hash = 'azkar'; return; }
+    if (x.kind === 'fast') { location.hash = 'calendar'; return; }
     if ((x.kind === 'azan' || x.kind === 'iqama') && Date.now() - x.at < 9e5) { S.fired[x.id] = 1; save(); ring(x.kind, x.k, true); }
   });
   NATIVE.App.addListener('resume', async () => { curDay = ''; tick(); autoPlace(); if (S.on && (await NATIVE.LocalNotifications.checkPermissions()).display !== 'granted') toast('Notifications are off for Wardi, so the azan can’t sound'); syncAlerts(true); });
@@ -213,7 +220,7 @@ export function buildIcs(days = 30) {
   let d = today();
   for (let i = 0; i < days; i++, d = addDay(d, 1)) for (const e of eventsFor(d)) {
     if (e.kind === 'iqama' || e.at < now) continue;
-    const t = e.kind === 'azan' ? `${nameOf(e.k)[1]} prayer` : e.k === 'm' ? 'Morning azkar' : 'Evening azkar';
+    const t = e.kind === 'azan' ? `${nameOf(e.k)[1]} prayer` : e.kind === 'fast' ? FAST[0] : AZ[e.k];
     L.push('BEGIN:VEVENT', `UID:${e.id}@wird.app`, `DTSTAMP:${z(now)}`, `DTSTART:${z(e.at)}`, `DTEND:${z(e.at + 10 * 6e4)}`, `SUMMARY:${t}`, 'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${t}`, 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT');
   }
   L.push('END:VCALENDAR'); return L.join('\r\n') + '\r\n';

@@ -6,15 +6,15 @@ import * as tasbih from './tasbih.js';
 import * as azkar from './azkar.js';
 import * as qibla from './qibla.js';
 import * as settings from './settings.js';
-import { khatmah, index, notes, stats, learn, about, share } from './more.js';
-const V = { home, prayer, quran, tasbih, azkar, qibla, settings, khatmah, index, notes, stats, learn, about };
-const L = { home: 'Home', prayer: 'Prayer', quran: 'Quran', tasbih: 'Tasbih', azkar: 'Azkar', qibla: 'Qibla', settings: 'Settings', khatmah: 'Khatmah', index: 'Index and bookmarks', notes: 'My notes', stats: 'Statistics', learn: 'How to use Wardi', about: 'About' };
-const TABS = ['home', 'quran', 'prayer', 'tasbih', 'settings'], UNDER = { qibla: 'prayer', index: 'quran', khatmah: 'quran', notes: 'quran' };
+import { khatmah, index, notes, calendar, stats, learn, about, share } from './more.js';
+const V = { home, prayer, quran, tasbih, azkar, qibla, settings, khatmah, index, notes, calendar, stats, learn, about };
+const L = { home: 'Home', prayer: 'Prayer', quran: 'Quran', tasbih: 'Tasbih', azkar: 'Azkar', qibla: 'Qibla', settings: 'Settings', khatmah: 'Khatmah', index: 'Index and bookmarks', notes: 'My notes', calendar: 'Islamic calendar', stats: 'Statistics', learn: 'How to use Wardi', about: 'About' };
+const TABS = ['home', 'quran', 'prayer', 'tasbih', 'settings'], UNDER = { qibla: 'prayer', index: 'quran', khatmah: 'quran', notes: 'quran', calendar: 'home', azkar: 'home' };
 applyTheme();
 $('main').innerHTML = Object.keys(V).map(k => `<section id="v-${k}" class="view" hidden></section>`).join('');
 $('#tabs').innerHTML = TABS.map(k => `<a href="#${k}" data-k="${k}">${icon(k)}<span>${L[k]}</span></a>`).join('');
 $('#tb').innerHTML = `<button class="icon" data-menu aria-label="Menu">${icon('menu')}</button><h1></h1>`;
-const M = [['home', 'home', 'Home'], ['quran', 'recent', 'Recent page'], ['index', 'mark', 'Index and bookmarks'], ['notes', 'note', 'My notes'], ['stats', 'stats', 'Statistics'], 0, ['learn', 'learn', 'Learn how to use'], ['settings', 'settings', 'Settings'], ['about', 'about', 'About']];
+const M = [['home', 'home', 'Home'], ['quran', 'recent', 'Recent page'], ['index', 'mark', 'Index and bookmarks'], ['notes', 'note', 'My notes'], ['azkar', 'azkar', 'Azkar'], ['calendar', 'cal', 'Islamic calendar'], ['stats', 'stats', 'Statistics'], 0, ['learn', 'learn', 'Learn how to use'], ['settings', 'settings', 'Settings'], ['about', 'about', 'About']];
 $('#menu').innerHTML = `<div class="mhead"><img src="icons/wardi-192.png" alt=""><div><b>Wardi</b><small lang="ar">وردي</small></div></div><nav>${M.map(m => m ? `<a href="#${m[0]}" data-k="${m[0]}">${icon(m[1])}${m[2]}</a>` : '<hr>').join('')}<button id="m-share">${icon('share')}Share app</button></nav>`;
 let cur = '';
 function show() {
@@ -33,7 +33,7 @@ $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg' || e.target
 $('#dlg').addEventListener('close', () => { $('#dlg').onchange = null; });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#alarm').hidden) $('#al-stop').click(); });
 prayer.onPlace(() => { if (['home', 'qibla', 'settings'].includes(cur)) V[cur].render(); });
-prayer.hooks(k => { azkar.show(k); toast(k === 'm' ? 'Time for the morning azkar' : 'Time for the evening azkar'); if (cur === 'azkar') azkar.render(); }, () => quran.pause());
+prayer.hooks(k => { azkar.show(k); toast({ m: 'Time for the morning azkar', e: 'Time for the evening azkar', s: 'Time for the azkar before sleep' }[k]); if (cur === 'azkar') azkar.render(); }, () => quran.pause());
 prayer.render(); prayer.zonePlace(); show(); prayer.startNative(); prayer.tick();
 setInterval(() => { prayer.tick(); if (cur === 'home') home.live(); }, 1000);
 // The opening picture stays five seconds; a tap skips it. Location is asked for once it has gone.
