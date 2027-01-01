@@ -5,3 +5,4 @@ appId: app.wardi.daily
 - tapOn: { point: "50%,9%", retryTapIfNoChange: false }
 - extendedWaitUntil: { visible: "Stop azan", timeout: 40000 }
 - takeScreenshot: shots/7-full-azan
+- assertNotVisible: "Play sound" # shown only when the azan could not start by itself

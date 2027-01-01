@@ -8,10 +8,11 @@ appId: app.wardi.daily
     times: 3
     while: { notVisible: "Stop azan" }
     commands:
-      - swipe: { start: "12%,71%", end: "98%,71%", duration: 500 }
+      - swipe: { start: "12%,78%", end: "98%,78%", duration: 500 }
       - waitForAnimationToEnd: { timeout: 3000 }
       - takeScreenshot: shots/6-slid
       - tapOn: { text: "Open", optional: true }
       - waitForAnimationToEnd: { timeout: 6000 }
 - extendedWaitUntil: { visible: "Stop azan", timeout: 20000 }
 - takeScreenshot: shots/7-full-azan
+- assertNotVisible: "Play sound" # shown only when the azan could not start by itself
