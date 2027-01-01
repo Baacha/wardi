@@ -19,11 +19,12 @@ export const rewardSum = ds => ds.map(rewardOf).reduce((a, r) => { for (const k 
 
 // Reading: a page's letters are counted all at once, when it has been open for as long as it takes to read.
 // People read a page of the Mushaf in one to two minutes, so a usual page (540 letters) needs one minute and a shorter one less.
+// The short surahs at the end, from Abasa (80) on page 585 to An-Nas (114) on page 604, need 30 seconds a page.
 // Nothing is counted while the sheikh is reciting. With two pages on the screen, they are counted one after the other.
-const PACE = 9; let at = '', secs = 0, done = 0;
+const PACE = 9, need = p => p >= 585 ? 30 : LETTERS[p - 1] / PACE; let at = '', secs = 0, done = 0;
 export function reading(ps, on) { // called once a second
   const k = ps.join(); if (k !== at) { at = k; secs = done = 0; }
   if (!on || done >= ps.length) return; secs++;
-  const n = LETTERS[ps[done] - 1]; if (secs < n / PACE) return;
+  const n = LETTERS[ps[done] - 1]; if (secs < need(ps[done])) return;
   secs = 0; done++; note('q', n); save();
 }
