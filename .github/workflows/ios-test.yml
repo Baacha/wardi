@@ -6,6 +6,7 @@ permissions: { contents: write }
 jobs:
   simulator:
     runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { mode: [lock, banner] } }
     timeout-minutes: 50
     env: { MAESTRO_CLI_NO_ANALYTICS: "1", MAESTRO_DRIVER_STARTUP_TIMEOUT: "240000", GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     steps:
@@ -19,10 +20,10 @@ jobs:
         run: |
           curl -fsSL -o m.zip https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip && unzip -q m.zip -d "$HOME" && echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
       - name: Test
-        run: ios/test/run.sh build/Build/Products/Release-iphonesimulator/App.app
+        run: ios/test/run.sh build/Build/Products/Release-iphonesimulator/App.app ${{ matrix.mode }}
       - name: Keep the pictures
         if: always()
         run: |
-          zip -qr iphone-test.zip shots plan.xml sound.txt || true
+          zip -qr iphone-test-${{ matrix.mode }}.zip shots plan.xml sound.txt || true
           gh release view iphone-test > /dev/null 2>&1 || gh release create iphone-test --prerelease --title "iPhone test pictures" --notes "Pictures from the virtual iPhone test."
-          for n in 1 2 3 4; do gh release upload iphone-test --clobber iphone-test.zip && break; sleep 20; done
+          for n in 1 2 3 4; do gh release upload iphone-test --clobber iphone-test-${{ matrix.mode }}.zip && break; sleep 20; done

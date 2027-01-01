@@ -1,22 +1,17 @@
 appId: app.wardi.daily
 ---
-# A sleeping phone only wakes at the first touch, as for a person.
+# On the lock screen: wake the phone, then slide the alert to the right, which opens it.
+- pressKey: Home
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: shots/6-awake
 - repeat:
     times: 3
     while: { notVisible: "Stop azan" }
     commands:
-      - tapOn: { text: "Dhuhr azan", optional: true, retryTapIfNoChange: false }
-      - waitForAnimationToEnd: { timeout: 4000 }
-# Still locked: unlock with the home button, pull the list down and tap there.
-- runFlow:
-    when: { notVisible: "Stop azan" }
-    commands:
-      - pressKey: Home
+      - swipe: { start: "12%,71%", end: "98%,71%", duration: 500 }
       - waitForAnimationToEnd: { timeout: 3000 }
-      - takeScreenshot: shots/6-unlocked
-      - swipe: { start: "20%,0%", end: "20%,85%", duration: 600 }
-      - waitForAnimationToEnd: { timeout: 3000 }
-      - takeScreenshot: shots/6-list
-      - tapOn: { text: "Dhuhr azan", retryTapIfNoChange: false }
-- extendedWaitUntil: { visible: "Stop azan", timeout: 30000 }
+      - takeScreenshot: shots/6-slid
+      - tapOn: { text: "Open", optional: true }
+      - waitForAnimationToEnd: { timeout: 6000 }
+- extendedWaitUntil: { visible: "Stop azan", timeout: 20000 }
 - takeScreenshot: shots/7-full-azan

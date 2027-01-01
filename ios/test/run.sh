@@ -14,12 +14,15 @@ find "$HOME/Library/Developer/CoreSimulator/Devices/$U/data/Library/UserNotifica
 sleep 8; P=$(grep -rl "adhan-wardi" "$HOME/Library/Developer/CoreSimulator/Devices/$U/data/Library/UserNotifications" 2>/dev/null | head -1); echo "plan file: $P"
 plutil -convert xml1 -o plan.xml "$P" 2>/dev/null; for w in adhan-wardi.wav adhan-fajr.wav chime.wav "Dhuhr azan" "Morning azkar" "Evening azkar" "Salat al-Duha" "iqama"; do grep -q "$w" plan.xml; ok "iOS holds alerts with: $w" $?; done
 xcrun simctl terminate "$U" app.wardi.daily; sleep 2; ! xcrun simctl spawn "$U" launchctl list | grep -q app.wardi.daily; ok "Wardi is closed" $?
-printf 'appId: app.wardi.daily\n---\n- pressKey: Lock\n' > lock.yaml; maestro --device "$U" test lock.yaml; ok "phone is locked" $?
-echo "seconds left: $((T-$(date +%s)))"; xcrun simctl io "$U" screenshot shots/4-locked.png
-while [ "$(date +%s)" -lt $((T+4)) ]; do sleep 1; done; xcrun simctl io "$U" screenshot shots/5-azan.png
-sleep 12; xcrun simctl spawn "$U" log show --last 1m --style compact --predicate 'eventMessage CONTAINS "adhan" OR (process == "SpringBoard" AND eventMessage CONTAINS[c] "app.wardi.daily" AND eventMessage CONTAINS[c] "sound")' > sound.txt; wc -l sound.txt; head -25 sound.txt | cut -c1-420
-(for n in $(seq -w 1 16); do sleep 7; xcrun simctl io "$U" screenshot shots/7-tap-$n.png > /dev/null 2>&1; done) &
-maestro --device "$U" test ios/test/tap.yaml; ok "the alert opens the full azan" $?
+echo "seconds left: $((T-$(date +%s)))"
+if [ "$2" = lock ]; then
+  printf 'appId: app.wardi.daily\n---\n- pressKey: Lock\n' > lock.yaml; maestro --device "$U" test lock.yaml; ok "phone is locked" $?
+  xcrun simctl io "$U" screenshot shots/4-locked.png; while [ "$(date +%s)" -lt $((T+85)) ]; do sleep 1; done # some countries' method puts Dhuhr a minute later
+  xcrun simctl io "$U" screenshot shots/5-azan.png; FLOW=tap
+else printf 'appId: app.wardi.daily\n---\n- pressKey: Home\n' > home.yaml; maestro --device "$U" test home.yaml; FLOW=banner; fi
+(for n in $(seq -w 1 24); do sleep 9; xcrun simctl io "$U" screenshot shots/7-tap-$n.png > /dev/null 2>&1; done) &
+maestro --device "$U" test ios/test/$FLOW.yaml; ok "the alert opens the full azan ($2)" $?
+xcrun simctl spawn "$U" log show --last 6m --style compact --predicate 'eventMessage CONTAINS "Play sound for notification"' > sound.txt; cut -c1-120 sound.txt | tail -3; grep -q "adhan-wardi" sound.txt; ok "iOS played adhan-wardi.wav for the alert" $?
 xcrun simctl spawn "$U" log show --last 2m --style compact --predicate 'process CONTAINS "WebKit" OR process == "App" OR process == "audiomxd" OR process == "mediaserverd"' | grep -i "isPlaying\|playing\|play()" | grep -v "NotPlaying" | tail -12 | cut -c1-260; maestro --device "$U" hierarchy > shots/7-hierarchy.txt 2>&1; xcrun simctl spawn "$U" log show --last 3m --style compact --predicate 'process == "App" OR (process == "SpringBoard" AND eventMessage CONTAINS "app.wardi.daily")' | grep -i "response\|capacitor\|console\|launch\|⚡" | cut -c1-240 > shots/7-log.txt; grep -i "notification response\|didReceive\|⚡" shots/7-log.txt | head -20
 sleep 5; xcrun simctl io "$U" screenshot shots/8-end.png
 xcrun simctl spawn "$U" log show --last 1m --style compact --predicate 'eventMessage CONTAINS[c] "wardi" AND (eventMessage CONTAINS[c] "playing" OR eventMessage CONTAINS[c] "playback")' | tail -8 | cut -c1-300
