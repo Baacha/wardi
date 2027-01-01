@@ -3,6 +3,7 @@ import { timesFor, AZ } from './prayer.js';
 const AR = { m: 'أذكار الصباح', e: 'أذكار المساء', s: 'أذكار النوم', ds: 'الذكر اليومي المختصر', dl: 'الذكر اليومي المطول' }, TAB = { m: 'Morning', e: 'Evening', s: 'Before sleep', ds: 'Daily short', dl: 'Daily long' };
 import { bell } from './tasbih.js';
 import { source } from './i18n.js';
+import { note, dhikr, letters } from './reward.js';
 let tab = null, Z;
 export const current = () => { const t = timesFor(today()), n = new Date(); return n >= t.dhuhr || n < t.fajr ? 'e' : 'm'; };
 const bedtime = () => { const t = timesFor(today()), n = Date.now(); return n > +t.isha + 36e5 || n < t.fajr; };
@@ -13,6 +14,7 @@ export async function render(k) {
   const v = $('#v-azkar');
   tab ||= bedtime() ? 's' : current();
   try { Z ??= await load('azkar'); } catch { v.innerHTML = '<div class="wrap"><p>The azkar didn’t load. Check your connection and open this tab again.</p></div>'; return; }
+  note('iz'); save();
   const L = Z[tab], p = prog(), left = z => Math.max(0, z[2] - (p[z[0]] || 0)), done = L.filter(z => !left(z)).length;
   v.innerHTML = `<div class="band ${tab}"><div class="wrap"><h1>${AZ[tab]}${S.lang === 'ar' ? '' : `<span lang="ar">${AR[tab]}</span>`}</h1>
     <div class="seg">${Object.keys(AZ).map(k => `<button data-t="${k}" aria-pressed="${tab === k}">${TAB[k]}</button>`).join('')}</div>
@@ -28,7 +30,7 @@ export async function render(k) {
   $('.azk').onclick = e => {
     const go = e.target.closest('[data-pg]'); if (go) { S.page = +go.dataset.pg; save(); return; }
     const b = e.target.closest('.cnt'); if (!b) return; const li = b.closest('li'), z = L.find(x => x[0] === li.dataset.z), p = prog();
-    if (!left2(z, p)) return; p[z[0]] = (p[z[0]] || 0) + 1; save(); const l = left2(z, p); if (tab[0] === 'd') { S.tasbih.days[today()] = (S.tasbih.days[today()] || 0) + 1; save(); if (!l && S.tasbih.ms) bell(true); } buzz(l ? 18 : [120, 60, 120], !l && S.tasbih.mv); felt(b, l);
+    if (!left2(z, p)) return; p[z[0]] = (p[z[0]] || 0) + 1; if (z[5]) { note('q', letters(z[1])); note('qa'); } else if (!z[6]) dhikr(z[1]); save(); const l = left2(z, p); if (tab[0] === 'd') { S.tasbih.days[today()] = (S.tasbih.days[today()] || 0) + 1; save(); if (!l && S.tasbih.ms) bell(true); } buzz(l ? 18 : [120, 60, 120], !l && S.tasbih.mv); felt(b, l);
     b.style.setProperty('--p', 100 - l / z[2] * 100 + '%');
     b.innerHTML = `<b class="num">${l || '✓'}</b><span>${l ? `of ${z[2]}` : 'done'}</span>`; b.setAttribute('aria-label', l ? `Count one, ${l} left` : 'Done');
     if (!l) { li.classList.add('done'); const n = L.filter(x => !left2(x, p)).length; $('.bar i').style.width = n / L.length * 100 + '%'; $('#z-done').textContent = `${n} of ${L.length} complete`;

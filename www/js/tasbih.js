@@ -1,4 +1,5 @@
 import { $, $$, S, save, esc, icon, toast, buzz, overlay, openDialog, closeDialog, today } from './core.js';
+import { dhikr } from './reward.js';
 const AFTER = [['سُبْحَانَ اللَّهِ', 'SubhanAllah', 33], ['الْحَمْدُ لِلَّهِ', 'Alhamdulillah', 33], ['اللَّهُ أَكْبَرُ', 'Allahu akbar', 33], ['لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', 'La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu, wa huwa ala kulli shay’in qadir', 1, 'La ilaha illallah']];
 const MILES = [33, 66, 99, 100];
 const mile = n => MILES.includes(n) || (n > 0 && n % 1000 === 0);
@@ -36,7 +37,7 @@ function marks() { // whether the next press completes a set or reaches a milest
 export function count() {
   const st = steps(), x = t(), g = st[x.step][2];
   if (g && x.n >= g) { x.n = 0; x.step = (x.step + 1) % st.length; }
-  x.n++; const d = today(); x.days[d] = (x.days[d] || 0) + 1;
+  x.n++; const d = today(); x.days[d] = (x.days[d] || 0) + 1; dhikr(st[x.step][0]);
   for (const k of Object.keys(x.days).sort().slice(0, -60)) delete x.days[k];
   const done = g !== 0 && x.n >= st[x.step][2], total = st.slice(0, x.step).reduce((a, c) => a + c[2], 0) + x.n, hit = mile(total);
   if (hit || done) { if (x.mv) buzz([120, 60, 120], true); else buzz(18); if (x.ms) bell(total === 100 || total % 1000 === 0 || (done && x.step === st.length - 1)); } else buzz(18);
@@ -48,7 +49,7 @@ export function count() {
 function undo() {
   const x = t(), st = steps(), d = today();
   if (!x.n && x.step) { x.step--; x.n = st[x.step][2]; }
-  if (!x.n) return; x.n--; if (x.days[d]) x.days[d]--; save(); render();
+  if (!x.n) return; x.n--; if (x.days[d]) { x.days[d]--; dhikr(st[x.step][0], -1); } save(); render();
 }
 export function add(after) {
   const d = openDialog('Add your own dhikr', `<form id="t-form"><label for="t-a">Words</label><input id="t-a" dir="auto" required maxlength="120"><label for="t-g">Count to (0 for no limit)</label><input id="t-g" type="number" inputmode="numeric" min="0" max="100000" value="100"><button class="primary wide">Add</button></form>`);

@@ -1,4 +1,5 @@
 import { $, $$, S, save, esc, icon, load, toast, openDialog, closeDialog, EMBED, NATIVE, DROID, putAudio, getAudio, audioKeys, logPages, SILENCE } from './core.js';
+import { note as tally, reading as readLetters } from './reward.js';
 import { tr } from './i18n.js';
 const HOST = 'https://cdn.mp3quran.net/audio/';
 export const RIWAYAT = { hafs: ['Hafs ‘an ‘Asim', 'r3'], khalaf: ['Khalaf ‘an Hamzah', 'r1'], soosi: ['As-Susi ‘an Abi ‘Amr', 'r2'] };
@@ -33,7 +34,8 @@ function pageHtml(p) {
   if (p > 604) return '';
   return `<article class="mpage${p < 3 ? ' open' : ''}" data-p="${p}" lang="ar" dir="rtl" aria-label="Page ${p}"><header><span>${SUR[firstOn(p)][1]}</span><span>الجزء ${juzOf(p).toLocaleString('ar-EG')}</span></header><div class="ml">${M[p - 1].map(l => `<div class="l${l[0][0] === 'h' ? ' hd' : l[0][0] === 'b' ? ' bs' : ''}"><span>${l.map(s => `<span${s[0].includes(':') ? ` data-v="${s[0]}"` : ''} style="font-family:q${s[2]}">${s[1]}</span>`).join('')}</span></div>`).join('')}</div><footer>${p.toLocaleString('ar-EG')}</footer></article>`;
 }
-let seq = 0, dwell;
+let seq = 0, dwell, onPage = [];
+setInterval(() => { if (onPage.length) readLetters(onPage, !$('#v-quran').hidden && document.visibilityState === 'visible' && au.paused); }, 1000);
 const marked = () => S.marks.some(m => m.page === S.page);
 async function draw() {
   const my = ++seq, b = $('#q-book'), a = right(S.page), ps = spread() ? [a, a + 1] : [a];
@@ -44,6 +46,7 @@ async function draw() {
   if (my !== seq) return;
   b.innerHTML = ps.map(pageHtml).join(''); fit(); b.classList.remove('wait');
   $('#q-mark').setAttribute('aria-pressed', marked());
+  onPage = ps.filter(p => p < 605); tally('iq'); save();
   hl(sel); clearTimeout(dwell); dwell = setTimeout(() => { if (!$('#v-quran').hidden && document.visibilityState === 'visible') logPages(ps.filter(p => p < 605)); }, 12000); const n = Math.min(604, ps.at(-1) + 1); font(M[n - 1].at(-1)[0][2]).catch(() => {});
 }
 const reading = () => document.body.classList.contains('qread');
