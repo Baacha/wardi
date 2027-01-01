@@ -4,17 +4,14 @@ appId: app.wardi.daily
 - extendedWaitUntil: { visible: "Welcome to Wardi", timeout: 60000 }
 - takeScreenshot: shots/1-welcome
 - tapOn: { text: "Allow", index: 0 }
-- waitForAnimationToEnd: { timeout: 6000 }
+- tapOn: "Allow While Using App"
+- extendedWaitUntil: { visible: "Allowed", timeout: 20000 }
 - takeScreenshot: shots/2-location
-- tapOn: { text: "Allow", optional: true }
-- waitForAnimationToEnd: { timeout: 4000 }
+- tapOn: { text: "Allow", index: 1 } # the first one left is the compass
+- extendedWaitUntil: { visible: ".*Would Like to Send You Notifications.*", timeout: 15000 }
 - takeScreenshot: shots/2-question
-- runFlow:
-    when: { visible: ".*Would Like to Send You Notifications.*" }
-    commands:
-      - tapOn: "Allow"
-- waitForAnimationToEnd: { timeout: 6000 }
+- tapOn: "Allow"
+- extendedWaitUntil: { notVisible: ".*Would Like to Send You Notifications.*", timeout: 10000 }
 - takeScreenshot: shots/3-allowed
-- tapOn: { text: "Continue|Done|Close", optional: true }
-- waitForAnimationToEnd: { timeout: 6000 }
+- tapOn: "Continue"
 - takeScreenshot: shots/3-home

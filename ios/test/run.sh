@@ -5,7 +5,7 @@ import json,sys
 d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
 xcrun simctl list devices | grep "$U"; xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" > /dev/null; xcrun simctl install "$U" "$1"
 fail=0; ok() { if [ "$2" = 0 ]; then echo "pass $1"; else echo "FAIL $1"; fail=$((fail+1)); fi; }
-read -r AT T <<< "$(node ios/test/where.cjs 9)"; xcrun simctl location "$U" set "$AT"; xcrun simctl privacy "$U" grant location app.wardi.daily; echo "location $AT, Dhuhr at $(date -u -r "$T")"
+read -r AT T <<< "$(node ios/test/where.cjs 11)"; xcrun simctl location "$U" set "$AT"; echo "location $AT, Dhuhr at $(date -u -r "$T")"
 maestro --device "$U" test ios/test/start.yaml; ok "Wardi opens and the permissions are given" $?
 xcrun simctl io "$U" screenshot shots/3-now.png 2> /dev/null; maestro --device "$U" hierarchy > shots/3-hierarchy.txt 2>&1
 xcrun simctl spawn "$U" log show --last 4m --style compact --predicate 'process == "usernotificationsd" OR process == "App" OR (process == "SpringBoard" AND eventMessage CONTAINS "app.wardi.daily")' | grep -i "wardi\|authoriz\|error" | grep -v "WebKit\|Network" | cut -c1-260 > shots/3-log.txt; wc -l shots/3-log.txt; grep -i "authoriz\|notification" shots/3-log.txt | head -20
