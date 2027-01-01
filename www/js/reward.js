@@ -17,12 +17,13 @@ export function rewardOf(d) { // the counts of one day
 export const total = r => (r.q + r.z + r.p + r.g) * 10 + r.h + r.i;
 export const rewardSum = ds => ds.map(rewardOf).reduce((a, r) => { for (const k in r) a[k] = (a[k] || 0) + r[k]; return a; }, {});
 
-// Reading: letters are counted only as fast as a quick reciter could read them, once the page has been open for 12 seconds,
-// and never more than the page holds. Nothing is counted while the sheikh is reciting.
-const PACE = 10; let at = '', secs = 0, got = 0;
+// Reading: a page's letters are counted all at once, when it has been open for as long as it takes to read.
+// People read a page of the Mushaf in one to two minutes, so a usual page (540 letters) needs one minute and a shorter one less.
+// Nothing is counted while the sheikh is reciting. With two pages on the screen, they are counted one after the other.
+const PACE = 9; let at = '', secs = 0, done = 0;
 export function reading(ps, on) { // called once a second
-  const k = ps.join(); if (k !== at) { at = k; secs = got = 0; }
-  if (!on) return; secs++; if (secs < 12) return;
-  const n = Math.min(ps.reduce((a, p) => a + (LETTERS[p - 1] || 0), 0), secs * PACE) - got; if (n <= 0) return;
-  got += n; note('q', n); save();
+  const k = ps.join(); if (k !== at) { at = k; secs = done = 0; }
+  if (!on || done >= ps.length) return; secs++;
+  const n = LETTERS[ps[done] - 1]; if (secs < n / PACE) return;
+  secs = 0; done++; note('q', n); save();
 }
