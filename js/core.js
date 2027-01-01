@@ -19,7 +19,7 @@ const defaults = {
   azkarOn: { m: 1, e: 1, s: 0 }, azkarAfter: { m: 20, e: 20, s: 90 }, white: 1,
   rem: { duha: 1, duhaA: '09:45', duhaB: '11:20', witr: 1, witrT: 60, iftar: 1, iftarT: 10, suhur: 1, suhurT: 45, score: 1, scoreT: '22:00' }, score: {},
   fired: {},
-  page: 1, marks: [], notes: [], khatmah: null, khatmahs: 0, read: { d: '', p: [] }, days: {}, azdone: {}, riwaya: 'hafs', track: 1, pos: 0, rate: 1, qari: 'sufi', sheikh: 'dirir', kind: 'quran', tv: '1:1', tpos: 0,
+  page: 1, marks: [], notes: [], khatmah: null, khatmahs: 0, read: { d: '', p: [] }, days: {}, azdone: {}, rew: {}, riwaya: 'hafs', track: 1, pos: 0, rate: 1, qari: 'sufi', sheikh: 'dirir', kind: 'quran', tv: '1:1', tpos: 0,
   tasbih: { set: 'after', step: 0, n: 0, custom: [], days: {}, goal: 100, mv: 1, ms: 1, loud: 0 }, buzz: true,
   azkar: {}, english: true
 };
