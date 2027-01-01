@@ -9,6 +9,11 @@ const alarms = () => new Set([...sh('dumpsys alarm').matchAll(/tag=\*walarm\*:ap
 const sounding = () => sh('dumpsys audio').split('\n').filter(l => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l));
 const ringing = () => sounding().some(l => /USAGE_ALARM/.test(l));
 const shown = () => (sh('dumpsys notification --noredact').match(/NotificationRecord\([^\n]*pkg=app\.wardi\.daily[^\n]*/g) || []).filter(l => !/playing/.test(l));
+// If the page is lost, say whether Wardi crashed, was stopped by Android, or is still running.
+for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, x => {
+  console.log('FAIL the test lost Wardi:', x.message); try { console.log('running:', sh('pidof app.wardi.daily').trim() || 'no', '\ncrashes:', adb('logcat', '-b', 'crash', '-d').slice(-4000), '\nwhy:', adb('logcat', '-d').split('\n').filter(l => /app\.wardi\.daily|lowmemorykiller|chromium|Zygote.*(exit|signal)|ActivityManager.*(Kill|died|ANR)/i.test(l)).slice(-40).join('\n')); } catch (y) { console.log(y.message); }
+  process.exit(1);
+});
 const clock = async ms => { for (let i = 0; i < 5; i++) { sh(`date -u @${Math.floor(ms / 1000)}`); await wait(1); const off = +sh('date +%s') - ms / 1000; if (Math.abs(off) < 4) return; console.log('clock is off by', Math.round(off), 's, set again'); } };
 let dev;
 const page = async () => { [dev] = await _android.devices(); const v = await dev.webView({ pkg: P }, { timeout: 60e3 }), p = await v.page(); await p.waitForSelector('#tabs a', { timeout: 60e3 }); return p; };
