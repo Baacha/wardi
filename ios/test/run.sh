@@ -7,6 +7,9 @@ xcrun simctl list devices | grep "$U"; xcrun simctl boot "$U"; xcrun simctl boot
 fail=0; ok() { if [ "$2" = 0 ]; then echo "pass $1"; else echo "FAIL $1"; fail=$((fail+1)); fi; }
 read -r AT T <<< "$(node ios/test/where.cjs 9)"; xcrun simctl location "$U" set "$AT"; xcrun simctl privacy "$U" grant location app.wardi.daily; echo "location $AT, Dhuhr at $(date -u -r "$T")"
 maestro --device "$U" test ios/test/start.yaml; ok "Wardi opens and the permissions are given" $?
+xcrun simctl io "$U" screenshot shots/3-now.png 2> /dev/null; maestro --device "$U" hierarchy > shots/3-hierarchy.txt 2>&1
+xcrun simctl spawn "$U" log show --last 4m --style compact --predicate 'process == "usernotificationsd" OR process == "App" OR (process == "SpringBoard" AND eventMessage CONTAINS "app.wardi.daily")' | grep -i "wardi\|authoriz\|error" | grep -v "WebKit\|Network" | cut -c1-260 > shots/3-log.txt; wc -l shots/3-log.txt; grep -i "authoriz\|notification" shots/3-log.txt | head -20
+find "$HOME/Library/Developer/CoreSimulator/Devices/$U/data/Library/UserNotifications" | sed "s#.*/UserNotifications##" | head -20
 sleep 8; P=$(grep -rl "adhan-wardi" "$HOME/Library/Developer/CoreSimulator/Devices/$U/data/Library/UserNotifications" 2>/dev/null | head -1); echo "plan file: $P"
 plutil -convert xml1 -o plan.xml "$P" 2>/dev/null; for w in adhan-wardi.wav adhan-fajr.wav chime.wav "Dhuhr azan" "Morning azkar" "Evening azkar" "Salat al-Duha" "iqama"; do grep -q "$w" plan.xml; ok "iOS holds alerts with: $w" $?; done
 xcrun simctl terminate "$U" app.wardi.daily; sleep 2; ! xcrun simctl spawn "$U" launchctl list | grep -q app.wardi.daily; ok "Wardi is closed" $?
@@ -17,4 +20,5 @@ sleep 12; xcrun simctl spawn "$U" log show --last 1m --style compact --predicate
 maestro --device "$U" test ios/test/tap.yaml; ok "the alert opens the full azan" $?
 sleep 5; xcrun simctl io "$U" screenshot shots/8-end.png
 xcrun simctl spawn "$U" log show --last 1m --style compact --predicate 'eventMessage CONTAINS[c] "wardi" AND (eventMessage CONTAINS[c] "playing" OR eventMessage CONTAINS[c] "playback")' | tail -8 | cut -c1-300
+find "$HOME/.maestro/tests" . -path ./node_modules -prune -o -path ./www -prune -o -name "*.png" -path "*shots*" -print -o -name "*.png" -path "*.maestro/tests*" -print | while read -r f; do cp -n "$f" shots/ 2>/dev/null; done
 echo "$fail failed"; exit $fail
