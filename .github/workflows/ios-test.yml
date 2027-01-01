@@ -25,4 +25,4 @@ jobs:
         run: |
           zip -qr iphone-test.zip shots plan.xml sound.txt || true
           gh release view iphone-test > /dev/null 2>&1 || gh release create iphone-test --prerelease --title "iPhone test pictures" --notes "Pictures from the virtual iPhone test."
-          gh release upload iphone-test --clobber iphone-test.zip
+          for n in 1 2 3 4; do gh release upload iphone-test --clobber iphone-test.zip && break; sleep 20; done
