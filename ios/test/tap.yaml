@@ -1,0 +1,6 @@
+appId: app.wardi.daily
+---
+- takeScreenshot: shots/6-after-azan
+- tapOn: { text: ".*azan.*Tap to hear.*|.*Dhuhr azan.*", retryTapIfNoChange: false }
+- extendedWaitUntil: { visible: "Stop azan", timeout: 30000 }
+- takeScreenshot: shots/7-full-azan

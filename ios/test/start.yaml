@@ -1,0 +1,15 @@
+appId: app.wardi.daily
+---
+- launchApp: { clearState: true, permissions: { location: inuse, notifications: allow } }
+- extendedWaitUntil: { visible: "Welcome to Wardi", timeout: 60000 }
+- takeScreenshot: shots/1-welcome
+- repeat:
+    times: 2
+    while: { visible: "Allow" }
+    commands:
+      - tapOn: "Allow"
+      - waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: shots/2-allowed
+- tapOn: { text: "Continue|Done|Close", optional: true }
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: shots/3-home

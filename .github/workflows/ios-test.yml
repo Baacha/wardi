@@ -1,0 +1,29 @@
+name: iPhone test
+on:
+  push: { branches: [main], paths: ["ios/test/**", ".github/workflows/ios-test.yml"] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 50
+    env: { MAESTRO_CLI_NO_ANALYTICS: "1", MAESTRO_DRIVER_STARTUP_TIMEOUT: "240000", GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npx cap sync ios
+      - name: Build for the virtual iPhone
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -3
+      - name: Tools
+        run: |
+          brew tap wix/brew > /dev/null && brew install applesimutils > /dev/null
+          curl -fsSL -o m.zip https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip && unzip -q m.zip -d "$HOME" && echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+      - name: Test
+        run: ios/test/run.sh build/Build/Products/Release-iphonesimulator/App.app
+      - name: Keep the pictures
+        if: always()
+        run: |
+          zip -qr iphone-test.zip shots plan.xml sound.txt || true
+          gh release view iphone-test > /dev/null 2>&1 || gh release create iphone-test --prerelease --title "iPhone test pictures" --notes "Pictures from the virtual iPhone test."
+          gh release upload iphone-test --clobber iphone-test.zip
