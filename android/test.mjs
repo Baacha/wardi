@@ -20,15 +20,18 @@ console.log('web view', await p.evaluate(() => navigator.userAgent.match(/Chrome
 await p.evaluate(() => { localStorage['wird.v1'] = JSON.stringify({ setup: 1, v: 3, on: true, auto: false, place: { name: 'Mogadishu', country: 'Somalia', iso: 'SO', lat: 2.046, lng: 45.318, tz: 'Africa/Mogadishu', src: 'city' } }); sessionStorage.nosplash = 1; location.reload(); });
 await wait(8); shot('home');
 const list = () => p.evaluate(async () => (await WardiNative.LocalNotifications.getPending()).notifications.map(n => ({ id: n.id, at: +new Date(n.schedule.at), ch: n.channelId, t: n.title, b: n.body, x: n.extra })).sort((a, b) => a.at - b.at));
-let pend = await list(); for (let i = 0; i < 15 && pend.length < 100; i++) { await wait(3); pend = await list(); }
+// The first start planned for the default city. Wait until the phone holds the plan of the city set above.
+const ready = async () => { const want = await p.evaluate(async () => +(await import('./js/prayer.js')).planAlerts().find(n => n.extra.kind === 'azan').schedule.at); return pend.length > 100 && pend.find(n => n.x.kind === 'azan')?.at === want; };
+let pend = await list(); for (let i = 0; i < 30 && !await ready(); i++) { await wait(3); pend = await list(); } ok('the phone holds the plan of the chosen city', await ready() && await p.evaluate(() => JSON.parse(localStorage['wird.v1']).place.name === 'Mogadishu'));
+const until = async f => { for (let i = 0; i < 12; i++) { if (await p.evaluate(f)) return true; await wait(.5); } return false; };
 ok('Islamic date reads right', /\d+ \S+.* 14\d\d AH/.test(await p.evaluate(() => document.querySelector('.wh1 b').textContent)), await p.evaluate(() => document.querySelector('.wh1').textContent));
 ok('two weeks of alerts are set', pend.length > 100 && new Set(pend.map(n => n.id)).size === pend.length, pend.length); console.log(pend.length, 'alerts, first', JSON.stringify(pend[0]));
 ok('Android holds the alarms', alarms() > 100, alarms());
 ok('exact alarms are allowed', (await p.evaluate(() => WardiNative.LocalNotifications.checkExactNotificationSetting())).exact_alarm === 'granted');
 for (const h of ['prayer', 'quran', 'qibla', 'settings/azan']) { await p.evaluate(h => location.hash = h, h); await wait(3); shot(h.replace(/\//g, '-')); }
 // Back button
-await p.evaluate(() => location.hash = 'home'); await p.evaluate(() => location.hash = 'prayer'); await p.click('[data-menu]'); sh('input keyevent 4'); await wait(1);
-ok('Back closes the menu', await p.evaluate(() => !document.querySelector('#menu').open && location.hash === '#prayer')); sh('input keyevent 4'); await wait(1); ok('Back goes to the page before', await p.evaluate(() => location.hash === '#home'));
+await p.evaluate(() => location.hash = 'home'); await p.evaluate(() => location.hash = 'prayer'); await p.click('[data-menu]'); sh('input keyevent 4');
+ok('Back closes the menu', await until(() => !document.querySelector('#menu').open && location.hash === '#prayer')); sh('input keyevent 4'); ok('Back goes to the page before', await until(() => location.hash === '#home'));
 // 1. open on the screen: Wardi plays it, the alert stays quiet
 const azans = pend.filter(n => n.x.kind === 'azan');
 await clock(azans[0].at - 12000); await wait(20); console.log('phone time', sh('date -u').trim(), 'azan', new Date(azans[0].at).toISOString()); shot('open-azan');
