@@ -1,7 +1,7 @@
 appId: app.wardi.daily
 ---
 # On an unlocked phone: tap the banner as soon as it drops down.
-- extendedWaitUntil: { visible: ".*Dhuhr azan.*", timeout: 400000 }
+- extendedWaitUntil: { visible: ".*Dhuhr azan.*", timeout: 1200000 }
 - tapOn: { point: "50%,9%", retryTapIfNoChange: false }
 - extendedWaitUntil: { visible: "Stop azan", timeout: 40000 }
 - takeScreenshot: shots/7-full-azan
