@@ -17,7 +17,6 @@ jobs:
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -3
       - name: Tools
         run: |
-          brew tap wix/brew > /dev/null && brew install applesimutils > /dev/null
           curl -fsSL -o m.zip https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip && unzip -q m.zip -d "$HOME" && echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
       - name: Test
         run: ios/test/run.sh build/Build/Products/Release-iphonesimulator/App.app

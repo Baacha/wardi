@@ -1,15 +1,20 @@
 appId: app.wardi.daily
 ---
-- launchApp: { clearState: true, permissions: { location: inuse, notifications: allow } }
+- launchApp: { permissions: { all: unset } }
 - extendedWaitUntil: { visible: "Welcome to Wardi", timeout: 60000 }
 - takeScreenshot: shots/1-welcome
-- repeat:
-    times: 2
-    while: { visible: "Allow" }
+- tapOn: { text: "Allow", index: 0 }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: shots/2-location
+- tapOn: { text: "Allow", optional: true }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: shots/2-question
+- runFlow:
+    when: { visible: ".*Would Like to Send You Notifications.*" }
     commands:
       - tapOn: "Allow"
-      - waitForAnimationToEnd: { timeout: 6000 }
-- takeScreenshot: shots/2-allowed
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: shots/3-allowed
 - tapOn: { text: "Continue|Done|Close", optional: true }
-- waitForAnimationToEnd: { timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 6000 }
 - takeScreenshot: shots/3-home
